@@ -26,7 +26,7 @@ export default async function scenario(t: {
     {
       agent: { cliHook: async (spec: { handle: typeof handle }) => void (handle = spec.handle) },
       tools: { register: async (tool: { name: string; execute: typeof list }) => void (tool.name === "tomradery_workers" && (list = tool.execute)) },
-      contributions: { statusItem: async () => {} },
+      contributions: { statusItem: async () => {}, layout: async () => {} },
       items: { list: async () => t.items() },
       db: { migrate: async () => {} },
       projects: { list: async () => [] },

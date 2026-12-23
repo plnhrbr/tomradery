@@ -96,7 +96,7 @@ export async function fetchText({ repo, number }: Example, cache: URL, get: type
   });
   if (response.status === 404 || response.status === 410) return undefined;
   if (response.status === 403 || response.status === 429)
-    throw new Error("GitHub's hourly limit is used up. Wait, or raise it: GITHUB_TOKEN=$(gh auth token) pnpm grade");
+    throw new Error("GitHub's hourly limit is used up. Wait, or raise it by setting GITHUB_TOKEN=$(gh auth token) for this command");
   if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
   const issue = z.object({ title: z.string(), body: z.string().nullable() }).parse(await response.json());
   const text = `${issue.title}\n\n${issue.body ?? ""}`.trim();

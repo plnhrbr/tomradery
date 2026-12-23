@@ -37,6 +37,9 @@
     "statusItems": [
       "tomradery"
     ],
+    "layouts": [
+      "tomradery.floor"
+    ],
     "tables": [
       "plugin_tomradery_moves"
     ],

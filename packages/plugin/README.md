@@ -1,6 +1,16 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. So far it counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, and counts how many tickets moved between stations.
+The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, and counts how many tickets moved between stations.
+
+## Floor
+
+A backlog layout beside Board, Table and Graph. It draws the view's tickets at six stations joined by belts. A station's queue backs up along the belt, longest wait first, so a jam takes up room.
+
+A no-entry sign is a blocked ticket, a figure is one waiting on a person, and a figure inside a red disc is both.
+
+It is read-only: click a ticket, or press Enter on it, to open it. Tab moves between stations, the arrow keys along a queue.
+
+It knows only the view's tickets: when the view filters out an open blocker, the ticket it blocks does not look blocked.
 
 ## Live workers
 
