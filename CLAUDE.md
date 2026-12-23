@@ -39,7 +39,7 @@ The build rewrites `inject`, `optional` and `contributes` in `packages/plugin/to
 
 - `packages/core`: pure types and logic. The plugin bundles it from source, so it has no build step.
 - `packages/plugin`: the one Tomrade plugin, id `plnhrbr/tomradery`. Every id it registers starts with `tomradery`.
-- `packages/decider`: the one-byte decider library and CLI. Not created yet.
+- `packages/decider`: the one-byte decider library. Holds the published code lists in `codes/` and their validator; no CLI yet.
 - `tools/reviewer`: the Ergo review. Not created yet.
 - `docs/decisions`: copies of the decisions recorded in Tomrade.
 

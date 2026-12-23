@@ -1,0 +1,62 @@
+{
+  "list": "ticket-sorting",
+  "version": 1,
+  "rule": "Answer with one number. If a code listed in \"wins\" fits, answer with it even when other codes fit too; if both fit, the one listed first wins. If several other codes fit, choose the closest. If none fits or you cannot tell, answer 0.",
+  "wins": [8, 6],
+  "codes": [
+    {
+      "code": 0,
+      "name": "not mine: pass it up",
+      "meaning": "None of the other codes clearly fits, so someone else has to look.",
+      "example": "The ticket is a pasted log with no title and no request."
+    },
+    {
+      "code": 1,
+      "name": "bug",
+      "meaning": "Something that should work is broken or gives a wrong result.",
+      "example": "The export button does nothing when the list is empty."
+    },
+    {
+      "code": 2,
+      "name": "feature",
+      "meaning": "The ticket asks for something new, or for something that works to behave differently.",
+      "example": "Add a dark theme to the settings page."
+    },
+    {
+      "code": 3,
+      "name": "question",
+      "meaning": "The ticket asks for an answer, not for a change.",
+      "example": "Which file formats does the import read?"
+    },
+    {
+      "code": 4,
+      "name": "too vague to start",
+      "meaning": "The ticket does not say what should be different when the work is finished.",
+      "example": "Make the dashboard better."
+    },
+    {
+      "code": 5,
+      "name": "too big for one pull request",
+      "meaning": "The ticket holds several pieces of work that should be split up first.",
+      "example": "Rebuild sign-in, add teams and move billing to a new provider."
+    },
+    {
+      "code": 6,
+      "name": "needs a person",
+      "meaning": "The ticket needs a decision, an account or an action that only a person has.",
+      "example": "Choose which of the two logos we use."
+    },
+    {
+      "code": 7,
+      "name": "looks like a duplicate",
+      "meaning": "Another ticket already seems to ask for the same thing.",
+      "example": "The export button is broken, reported again a day after the first ticket."
+    },
+    {
+      "code": 8,
+      "name": "touches customer data",
+      "meaning": "The work would read, change, move or delete data that belongs to customers.",
+      "example": "Merge the duplicate customer records in the live database."
+    }
+  ]
+}
