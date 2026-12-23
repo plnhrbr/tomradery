@@ -33,6 +33,9 @@
     "statusItems": [
       "tomradery"
     ],
+    "layouts": [
+      "tomradery.floor"
+    ],
     "agentHooks": [
       "post-tool",
       "pre-tool",

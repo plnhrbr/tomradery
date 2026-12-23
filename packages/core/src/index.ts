@@ -1,5 +1,6 @@
 export * from "./floor";
 export * from "./workers";
+export * from "./belt";
 
 /** How many of these tickets are neither done nor cancelled. */
 export function countOpen(tickets: readonly { status: string }[]): number {
