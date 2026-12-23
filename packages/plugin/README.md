@@ -1,6 +1,27 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. So far this is only the starting point: it counts the project's open issues, as an agent tool and in the status bar.
+The Tomradery software factory, inside Tomrade. So far it counts the project's open issues, as an agent tool and in the status bar, and keeps a live list of the agent sessions at work.
+
+## Live workers
+
+The plugin listens to the hooks of coding agents and lists their sessions as workers, in the shape of the floor snapshot. Agents read the list with the tool `tomradery_workers`; nothing draws it yet.
+
+| State | When |
+|---|---|
+| `working` | the session got a prompt or used a tool |
+| `waiting` | it started without a prompt yet, or it stopped |
+| `stuck` | it was working and gave no sign of life for 15 minutes |
+| `gone` | it ended in the last 5 minutes; after that it leaves the list |
+
+It keeps the agent's name, the ticket's key, the state and its times. Worker ids are plain counters (`s-1`). Folders, prompts, tool names, inputs and outputs are neither kept nor logged. The list lives in memory, so it is empty after Tomrade restarts, and a session comes back with its next hook.
+
+Know its limits:
+
+- **It only listens.** It never answers a hook, so it cannot stop or steer an agent. In a repository you connected to Tomrade, as opposed to a session Tomrade started, hooks may be heard only anyway.
+- **Hooks differ by agent.** `CLI_HOOK_COVERAGE` in `@tomradex/plugin-sdk` lists which agents Tomrade hears for each event. Gemini CLI is heard only in sessions Tomrade starts, and Antigravity not at all, so its sessions never show.
+- **Quiet is not always stuck.** One tool that runs for more than 15 minutes looks stuck until it returns.
+- **A permission prompt has no hook here.** A session waiting for you to allow a tool looks `working`, then `stuck`.
+- **A crash has no hook either.** Such a session stays `stuck` or `waiting` until it has been silent for a day, then it is dropped.
 
 ## Develop
 

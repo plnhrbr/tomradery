@@ -100,7 +100,8 @@ export interface FloorInput {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const STATION_OF = new Map<string, FloorItem["station"]>([
+/** The station of each ticket status; a cancelled ticket has none. */
+export const STATION_OF = new Map<string, FloorItem["station"]>([
   ["backlog", "intake"],
   ["todo", "ready"],
   ["doing", "build"],
@@ -108,7 +109,7 @@ const STATION_OF = new Map<string, FloorItem["station"]>([
   ["done", "ship"]
 ]);
 
-const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
+export const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 const isOpen = (t: FloorTicket) => t.status !== "done" && t.status !== "cancelled";
 // Code-unit order, not localeCompare: the same on every machine.
 const by =
