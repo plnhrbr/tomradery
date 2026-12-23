@@ -12,5 +12,20 @@ export default defineConfig(
     rules: {
       "no-restricted-imports": ["error", { patterns: ["node:*", "@tomradex/*"] }]
     }
+  },
+  {
+    // Plain Node scripts. The reviewer strips control characters on purpose.
+    files: ["tools/reviewer/**"],
+    languageOptions: {
+      globals: {
+        Buffer: "readonly",
+        clearTimeout: "readonly",
+        console: "readonly",
+        process: "readonly",
+        setTimeout: "readonly",
+        TextDecoder: "readonly"
+      }
+    },
+    rules: { "no-control-regex": "off" }
   }
 );
