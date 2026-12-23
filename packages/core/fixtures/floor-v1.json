@@ -1,0 +1,32 @@
+{
+  "v": 1,
+  "project": "RAD",
+  "at": "2026-12-23T06:30:00Z",
+  "stations": [
+    { "id": "build", "label": "Build", "count": 2, "blocked": 1, "oldestSince": "2026-12-23T03:30:00Z" },
+    { "id": "desk", "label": "Decision desk", "count": 1, "blocked": 0, "oldestSince": "2026-12-23T01:30:00Z" },
+    { "id": "intake", "label": "Intake", "count": 2, "blocked": 0, "oldestSince": "2026-12-21T14:30:00Z" },
+    { "id": "ready", "label": "Ready", "count": 1, "blocked": 1, "oldestSince": "2026-12-23T00:30:00Z" },
+    { "id": "review", "label": "Review", "count": 1, "blocked": 0, "oldestSince": "2026-12-23T01:30:00Z" },
+    { "id": "ship", "label": "Ship", "count": 1, "blocked": 0, "oldestSince": "2026-12-23T04:30:00Z" }
+  ],
+  "items": [
+    { "key": "RAD-10", "station": "intake", "since": "2026-12-21T14:30:00Z", "blocked": false, "needsPerson": false, "worker": null },
+    { "key": "RAD-2", "station": "ship", "since": "2026-12-23T04:30:00Z", "blocked": false, "needsPerson": false, "worker": null },
+    { "key": "RAD-5", "station": "review", "since": "2026-12-23T01:30:00Z", "blocked": false, "needsPerson": true, "worker": null },
+    { "key": "RAD-6", "station": "build", "since": "2026-12-23T03:30:00Z", "blocked": false, "needsPerson": false, "worker": "s-1" },
+    { "key": "RAD-7", "station": "build", "since": "2026-12-23T05:30:00Z", "blocked": true, "needsPerson": false, "worker": null },
+    { "key": "RAD-8", "station": "ready", "since": "2026-12-23T00:30:00Z", "blocked": true, "needsPerson": false, "worker": null },
+    { "key": "RAD-9", "station": "intake", "since": "2026-12-22T00:30:00Z", "blocked": false, "needsPerson": false, "worker": null }
+  ],
+  "workers": [
+    { "id": "s-1", "station": "build", "engine": "claude-code", "state": "working", "item": "RAD-6", "since": "2026-12-23T05:12:00Z" },
+    { "id": "s-2", "station": "intake", "engine": "pi", "state": "waiting", "item": null, "since": "2026-12-23T06:00:00Z" },
+    { "id": "s-3", "station": "ship", "engine": "codex", "state": "gone", "item": "RAD-2", "since": "2026-12-23T06:27:00Z" }
+  ],
+  "flows": [
+    { "from": "build", "to": "review", "moved24h": 4 },
+    { "from": "ready", "to": "build", "moved24h": 7 }
+  ],
+  "desk": { "waiting": 1, "oldestSince": "2026-12-23T01:30:00Z", "decidedToday": 3, "budget": 8 }
+}

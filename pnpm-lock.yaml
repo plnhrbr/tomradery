@@ -22,6 +22,10 @@ importers:
         version: 8.77.0(eslint@10.17.0)(typescript@6.0.3)
 
   packages/core:
+    dependencies:
+      zod:
+        specifier: ^4.4.3
+        version: 4.6.7
     devDependencies:
       typescript:
         specifier: ^6.0.0
