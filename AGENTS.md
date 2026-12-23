@@ -32,6 +32,7 @@ Run from the repository root, after `pnpm install`.
 | `pnpm -C tools/reviewer test` | The `tools/reviewer` tests. Run them yourself when you change `tools/reviewer`; `pnpm verify` does not |
 | `pnpm check` | What Tomrade reports to someone installing the plugin |
 | `pnpm grade` | A person grades the public examples in the terminal; `--second` for a second grader. An AI never runs it to grade |
+| `pnpm score --models <a,b>` | Measures one or two deciders against the grades and writes a report to `examples/scores/`. Calls the models, so it is not part of `verify` |
 | `pnpm sample --role <builder\|writer\|on-duty>` | Draws a random sample of a role's past work in this project from Claude Code's saved sessions, one outline each, into the git-ignored `.samples/`. `--days 14 --count 50` are the defaults, `--seed` repeats a draw, `--full <id>` writes one session in full. Calls no model |
 | `pnpm review` | Ergo's review of the current change against `main`; `--base <ref>` picks another base. Calls a model, so it is not part of `verify` |
 
@@ -43,7 +44,7 @@ The build rewrites `inject`, `optional` and `contributes` in `packages/plugin/to
 
 - `packages/core`: pure types and logic. The plugin bundles it from source, so it has no build step.
 - `packages/plugin`: the one Tomrade plugin, id `plnhrbr/tomradery`. Every id it registers starts with `tomradery`.
-- `packages/decider`: the one-byte decider library. Holds the published code lists in `codes/` and their validator, `decide()`, the `tomradery-decide` command and the grading tool behind `pnpm grade`.
+- `packages/decider`: the one-byte decider library. Holds the published code lists in `codes/` and their validator, `decide()`, the `tomradery-decide` command and the tools behind `pnpm grade` and `pnpm score`.
 - `examples`: the public example set and the grades people gave it. Links only, never copied text.
 - `tools/reviewer`: the Ergo review behind `pnpm review`, ported from Kubetorio.
 - `tools/sampler`: the draw behind `pnpm sample`.
