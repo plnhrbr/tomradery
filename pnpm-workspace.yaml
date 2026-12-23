@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - tools/*
 
 # esbuild's install script is only a fallback; its binary comes as a package.
 allowBuilds:
