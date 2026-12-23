@@ -22,19 +22,32 @@
     "items",
     "tools",
     "contributions",
+    "agent",
     "oplog"
   ],
   "optional": [],
   "contributes": {
     "tools": [
-      "tomradery_count_open"
+      "tomradery_count_open",
+      "tomradery_workers"
     ],
     "statusItems": [
       "tomradery",
       "tomradery.desk"
     ],
+    "layouts": [
+      "tomradery.floor"
+    ],
     "sidebarModules": [
       "tomradery.desk"
+    ],
+    "agentHooks": [
+      "post-tool",
+      "pre-tool",
+      "prompt",
+      "session-end",
+      "session-start",
+      "stop"
     ]
   }
 }

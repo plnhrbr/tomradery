@@ -1,4 +1,14 @@
-import { countOpen, deskQueue, formatWait, waitingSince, waitsOnPerson } from "@tomradery/core";
+import {
+  countOpen,
+  deskQueue,
+  FORGET_AFTER,
+  formatWait,
+  hearSession,
+  sessionWorker,
+  waitingSince,
+  waitsOnPerson,
+  type Session
+} from "@tomradery/core";
 import { z } from "zod";
 import { definePlugin, defineTool, requireProjectId, type Item } from "@tomradex/plugin-sdk";
 
@@ -7,8 +17,42 @@ import { definePlugin, defineTool, requireProjectId, type Item } from "@tomradex
  * with "tomradery" — the namespace Tomrade gives this plugin.
  */
 export default definePlugin({
-  inject: ["items", "tools", "contributions", "oplog"],
+  inject: ["items", "tools", "contributions", "agent", "oplog"],
   async apply(ctx) {
+    // The live workers, by Tomrade's session id, which stays in here. Memory only: a restart starts empty.
+    const workers = new Map<string, { id: string; projectId: string; session: Session }>();
+    let seen = 0;
+
+    await ctx.agent.cliHook({
+      // Only listens: it returns nothing, and takes nothing from the call but these fields.
+      handle: ({ event, agent, projectId, sessionId, ticket }) => {
+        const now = Date.now();
+        for (const [key, w] of workers) if (now - w.session.heardAt >= FORGET_AFTER) workers.delete(key);
+        const known = workers.get(sessionId);
+        const session = hearSession(known?.session, { event, engine: agent, ticket }, now);
+        if (session) workers.set(sessionId, { id: known?.id ?? `s-${++seen}`, projectId, session });
+      }
+    });
+
+    await ctx.tools.register(
+      defineTool({
+        name: "tomradery_workers",
+        title: "List live workers",
+        description:
+          "The agent sessions at work in the project now: station, engine, state (working, waiting, stuck or gone), ticket key and since when.",
+        input: z.object({ projectId: z.string().optional() }),
+        execute: async ({ projectId }, inv) => {
+          const pid = requireProjectId("tomradery_workers", projectId, inv);
+          const tickets = new Map((await ctx.items.list({ projectId: pid })).map((i) => [i.key, i]));
+          const now = Date.now();
+          return [...workers.values()]
+            .filter((w) => w.projectId === pid)
+            .map((w) => sessionWorker(w.id, w.session, tickets.get(w.session.ticket ?? ""), now))
+            .filter((w) => w !== null);
+        }
+      })
+    );
+
     await ctx.tools.register(
       defineTool({
         name: "tomradery_count_open",
@@ -29,6 +73,8 @@ export default definePlugin({
         return open ? `${open} open` : null;
       }
     });
+
+    await ctx.contributions.layout({ id: "tomradery.floor", title: "Floor", icon: "i-stack", module: "dist/layout.js" });
 
     /** What waits on a person in a project, longest wait first, timed from each ticket's own history. */
     const desk = async (projectId: string) => {

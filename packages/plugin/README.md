@@ -1,9 +1,43 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. So far it:
+The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, lists what waits on a person, counts the project's open issues, as an agent tool and in the status bar, and keeps a live list of the agent sessions at work.
 
-- counts the project's open issues, as an agent tool and in the status bar
-- lists what waits on a person in the sidebar, longest wait first, with the count and the longest wait in the status bar. A ticket waits when it is Verifying, or is open and labelled `needs-person`. Rows link to their tickets, but Tomrade 0.34 does not follow such links yet.
+## Floor
+
+A backlog layout beside Board, Table and Graph. It draws the view's tickets at six stations joined by belts. A station's queue backs up along the belt, longest wait first, so a jam takes up room.
+
+A no-entry sign is a blocked ticket, a figure is one waiting on a person, and a figure inside a red disc is both.
+
+It is read-only: click a ticket, or press Enter on it, to open it. Tab moves between stations, the arrow keys along a queue.
+
+It knows only the view's tickets: when the view filters out an open blocker, the ticket it blocks does not look blocked.
+
+## Decision desk
+
+The sidebar lists what waits on a person, longest wait first; the status bar shows how many, and the longest wait. A ticket waits when it is Verifying, or is open and labelled `needs-person`. Editing it does not restart its wait.
+
+Each row links to its ticket, but Tomrade 0.34 does not follow such links yet.
+
+## Live workers
+
+The plugin listens to the hooks of coding agents and lists their sessions as workers, in the shape of the floor snapshot. Agents read the list with the tool `tomradery_workers`; nothing draws it yet.
+
+| State | When |
+|---|---|
+| `working` | the session got a prompt or used a tool |
+| `waiting` | it started without a prompt yet, or it stopped |
+| `stuck` | it was working and gave no sign of life for 15 minutes |
+| `gone` | it ended in the last 5 minutes; after that it leaves the list |
+
+It keeps the agent's name, the ticket's key, the state and its times, plus Tomrade's own ids for the project and session, which it never shows. Worker ids are plain counters (`s-1`). Folders, prompts, tool names, inputs and outputs are neither kept nor logged. The list lives in memory, so it is empty after Tomrade restarts, and a session comes back with its next hook.
+
+Know its limits:
+
+- **It only listens.** It never answers a hook, so it cannot stop or steer an agent. In a repository you connected to Tomrade, as opposed to a session Tomrade started, hooks may be heard only anyway.
+- **Hooks differ by agent.** `CLI_HOOK_COVERAGE` in `@tomradex/plugin-sdk` lists which agents Tomrade hears for each event. Gemini CLI is heard only in sessions Tomrade starts, and Antigravity not at all, so its sessions never show.
+- **Quiet is not always stuck.** One tool that runs for more than 15 minutes looks stuck until it returns.
+- **A permission prompt has no hook here.** A session waiting for you to allow a tool looks `working`, then `stuck`.
+- **A crash has no hook either.** Such a session stays `stuck` or `waiting` until it has been silent for a day, then it is dropped.
 
 ## Develop
 
