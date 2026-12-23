@@ -2,6 +2,7 @@ import { countOpen, FORGET_AFTER, hearSession, sessionWorker, type Session } fro
 import { z } from "zod";
 import { definePlugin, defineTool, requireProjectId, type Item } from "@tomradex/plugin-sdk";
 import { writeFloorFiles } from "./floor-file";
+import { needsPerson } from "./needs-person";
 
 /**
  * Tomradery. Every call to ctx returns a Promise; every id you register starts
@@ -23,8 +24,8 @@ export default definePlugin({
     };
 
     const floorChanged = await writeFloorFiles(ctx, async (projectId) => {
-      const tickets = await ctx.items.list({ projectId });
-      return { tickets, workers: workersOf(projectId, tickets) };
+      const items = await ctx.items.list({ projectId });
+      return { tickets: items.map((i) => ({ ...i, needsPerson: needsPerson(i) })), workers: workersOf(projectId, items) };
     });
 
     await ctx.agent.cliHook({

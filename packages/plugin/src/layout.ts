@@ -1,12 +1,7 @@
 import { buildFloor } from "@tomradery/core";
-import type { LayoutModule, LayoutState } from "@tomradex/plugin-sdk";
+import type { LayoutModule } from "@tomradex/plugin-sdk";
 import { drawFloor } from "./draw-floor";
-
-type Item = LayoutState["items"][number];
-
-// The decision desk's rule: Verifying, or open with the label. RAD-22 makes it a function in core; use that then.
-const needsPerson = ({ status, labels }: Item) =>
-  status === "verifying" || (status !== "done" && status !== "cancelled" && labels.includes("needs-person"));
+import { needsPerson } from "./needs-person";
 
 /** The Floor layout. Tomrade mounts it in a sandboxed frame and hands it the view's tickets. */
 export default {

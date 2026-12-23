@@ -66,8 +66,12 @@ export async function writeFloorFiles(
     remove(dir);
   });
 
+  let reads = 0;
   const readSettings = async () => {
+    const mine = ++reads;
     const wanted = await ctx.settings.get<Record<string, unknown>>(SECTION);
+    // A later read has the newer answer.
+    if (mine !== reads) return;
     for (const { id, keyPrefix } of projects) {
       if (wanted[id] !== true) {
         if (on.delete(id)) remove(pathOf(id));

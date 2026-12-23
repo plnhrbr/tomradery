@@ -76,9 +76,13 @@ export default async function scenario(t: Sandbox) {
   t.check("a stopped session waits", workers.map((w) => w.state).join() === "working,waiting", seen);
   t.check("nothing of the session itself shows", !seen.includes(secret) && workers.map((w) => w.id).join() === "s-1,s-2", seen);
 
+  const asks = [t.createItem("Accept the design", { status: "verifying" }), t.createItem("Pick a name", { labels: ["needs-person"] })];
   await tick();
   const written = readFileSync(path.join(scratch, "copy", "floor", path.basename(shown)), "utf8");
-  t.check("the floor file lists the same workers", JSON.stringify(floorSnapshotSchema.parse(JSON.parse(written)).workers) === seen, written);
+  const snapshot = floorSnapshotSchema.parse(JSON.parse(written));
+  t.check("the floor file lists the same workers", JSON.stringify(snapshot.workers) === seen, written);
+  const marked = snapshot.items.filter((i) => i.needsPerson).map((i) => i.key);
+  t.check("it marks what waits on a person", marked.join() === asks.map((i) => i.key).sort().join(), marked.join());
 
   await floorFile(t, path.join(scratch, "writer"), path.basename(shown));
 }
@@ -90,6 +94,7 @@ async function floorFile(t: Sandbox, dataDir: string, name: string) {
   const warnings: unknown[][] = [];
   const heard: Record<string, (event?: unknown) => unknown> = {};
   let enabled = false;
+  let answer = async () => ({ [t.projectId]: enabled });
   let tick: () => unknown = () => {};
   let unload = () => {};
   let floor: Partial<FloorInput> = {};
@@ -103,7 +108,7 @@ async function floorFile(t: Sandbox, dataDir: string, name: string) {
         dataDir,
         logger: { warn: (...args: unknown[]) => void warnings.push(args) },
         projects: { list: async () => [{ id: t.projectId, name: "Radery", keyPrefix: "RAD", archived: false }] },
-        settings: { register: async () => {}, get: async () => ({ [t.projectId]: enabled }) },
+        settings: { register: async () => {}, get: () => answer() },
         on: (event: string, listener: () => unknown) => void (heard[event] = listener),
         effect: (fn: () => () => void) => void (unload = fn()),
         interval: (fn: () => unknown) => void (tick = fn)
@@ -156,6 +161,17 @@ async function floorFile(t: Sandbox, dataDir: string, name: string) {
     await after(1000);
     t.check("turning it off removes the file, also during a write", !existsSync(file));
     whileReading = () => {};
+
+    const normal = answer;
+    let late: (value: Record<string, boolean>) => void = () => {};
+    answer = () => new Promise((resolve) => (late = resolve));
+    const slow = turn(true);
+    answer = normal;
+    await turn(false);
+    late({ [t.projectId]: true });
+    await slow;
+    await after(1000);
+    t.check("a slow answer from Settings does not undo a newer one", !existsSync(file));
 
     // A plain file where the folder belongs: every write fails.
     rmSync(dir, { recursive: true, force: true });
