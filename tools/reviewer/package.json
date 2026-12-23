@@ -1,0 +1,12 @@
+{
+  "name": "@tomradery/reviewer",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "vitest run --testTimeout=60000"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

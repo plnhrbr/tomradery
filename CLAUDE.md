@@ -12,7 +12,7 @@ Settled in [decision 0001](docs/decisions/0001-tomradery-stack-typescript-plugin
 - **Validation:** zod 4.
 - **UI and routing:** plain TypeScript drawing SVG. No UI framework, no router.
 - **State:** Tomrade's backlog is the source of truth. The plugin keeps only derived state and its own tables through `ctx.db`.
-- **Tests:** vitest for `packages/core`; `tomrade-plugin test` runs the plugin in a sandbox.
+- **Tests:** vitest for `packages/core` and `tools/reviewer`; `tomrade-plugin test` runs the plugin in a sandbox.
 - **Lint:** `tsc` and ESLint with typescript-eslint.
 - **CI:** GitHub Actions runs `pnpm verify` on every pull request and push to main, read-only and without secrets.
 - **Deployment:** a `.tomrade-plugin` package loaded from a folder or file. No server.
@@ -30,6 +30,7 @@ Run from the repository root, after `pnpm install`.
 | `pnpm lint` | ESLint |
 | `pnpm test` | vitest, then the plugin scenario in `packages/plugin/src/test.ts` |
 | `pnpm check` | What Tomrade reports to someone installing the plugin |
+| `pnpm review` | Ergo's review of the current change against `main`; `--base <ref>` picks another base. Calls a model, so it is not part of `verify` |
 
 To try it in Tomrade, run `pnpm run dev` in `packages/plugin` and load that folder under Settings → Plugins → Load folder.
 
@@ -40,12 +41,13 @@ The build rewrites `inject`, `optional` and `contributes` in `packages/plugin/to
 - `packages/core`: pure types and logic. The plugin bundles it from source, so it has no build step.
 - `packages/plugin`: the one Tomrade plugin, id `plnhrbr/tomradery`. Every id it registers starts with `tomradery`.
 - `packages/decider`: the one-byte decider library and CLI. Not created yet.
-- `tools/reviewer`: the Ergo review. Not created yet.
+- `tools/reviewer`: the Ergo review behind `pnpm review`, ported from Kubetorio.
 - `docs/decisions`: copies of the decisions recorded in Tomrade.
 
 ## House rules
 
 - Keep the diff to the ticket.
+- Run `pnpm review` before opening a pull request, fix or answer every finding, and paste the result in the pull request.
 - `packages/core` stays free of I/O and never imports from Tomrade. ESLint refuses `node:*` and `@tomradex/*` imports there.
 - No customer data, ticket titles or people's names in anything that leaves Tomrade.
 - Say when AI wrote something.
