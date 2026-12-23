@@ -6,7 +6,7 @@
     "build": "tomrade-plugin build",
     "typecheck": "tsc",
     "dev": "tomrade-plugin dev",
-    "test": "tomrade-plugin test",
+    "test": "vitest run && tomrade-plugin test",
     "check": "tomrade-plugin check",
     "pack": "tomrade-plugin pack"
   },
@@ -14,7 +14,9 @@
     "@tomradery/core": "workspace:*",
     "@tomradex/plugin-cli": "^0.2.33",
     "@tomradex/plugin-sdk": "^0.2.33",
+    "@types/node": "^26.0.0",
     "typescript": "^6.0.0",
+    "vitest": "^5.1.2",
     "zod": "^4.4.3"
   },
   "license": "Apache-2.0"

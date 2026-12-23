@@ -1,4 +1,5 @@
 export * from "./floor";
+export * from "./moves";
 export * from "./workers";
 
 /** How many of these tickets are neither done nor cancelled. */

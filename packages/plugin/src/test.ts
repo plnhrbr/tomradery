@@ -4,6 +4,7 @@ import plugin from "./index";
 export default async function scenario(t: {
   projectId: string;
   createItem(title: string, patch?: Record<string, unknown>): { id: string; key: string };
+  updateItem(id: string, patch: Record<string, unknown>): unknown;
   items(): unknown[];
   tool(name: string, args?: unknown): Promise<unknown>;
   statusItems(): Promise<{ id: string; text: string }[]>;
@@ -26,7 +27,10 @@ export default async function scenario(t: {
       agent: { cliHook: async (spec: { handle: typeof handle }) => void (handle = spec.handle) },
       tools: { register: async (tool: { name: string; execute: typeof list }) => void (tool.name === "tomradery_workers" && (list = tool.execute)) },
       contributions: { statusItem: async () => {} },
-      items: { list: async () => t.items() }
+      items: { list: async () => t.items() },
+      db: { migrate: async () => {} },
+      projects: { list: async () => [] },
+      on: () => {}
     } as never,
     undefined as never
   );
@@ -52,4 +56,13 @@ export default async function scenario(t: {
   t.check("lists this project's sessions at their ticket's station", workers.length === 2 && workers.every((w) => w.item === ticket.key && w.station === "build"), seen);
   t.check("a stopped session waits", workers.map((w) => w.state).join() === "working,waiting", seen);
   t.check("nothing of the session itself shows", !seen.includes(secret) && workers.map((w) => w.id).join() === "s-1,s-2", seen);
+
+  const flows = async () => JSON.stringify(await t.tool("tomradery_flows"));
+  t.check("starts without moves", (await flows()) === "[]", await flows());
+  t.updateItem(ticket.id, { title: "Write a better README" });
+  t.updateItem(ticket.id, { status: "verifying" });
+  t.updateItem(ticket.id, { status: "doing" });
+  t.updateItem(ticket.id, { status: "verifying" });
+  const moved = await flows();
+  t.check("counts the moves it hears of", moved === '[{"from":"build","to":"review","moved24h":2},{"from":"review","to":"build","moved24h":1}]', moved);
 }
