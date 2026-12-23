@@ -59,10 +59,12 @@ test("an empty project still has all six stations", () => {
 });
 
 test("a done ticket leaves Ship after 24 hours", () => {
-  const ship = (since: number) =>
-    station(buildFloor({ project: "RAD", tickets: [ticket(1, "done", 0, { since })], now }), "ship")?.count;
-  expect(ship(now - 24 * HOUR + 1)).toBe(1);
+  const ship = (since: number, at = now) =>
+    station(buildFloor({ project: "RAD", tickets: [ticket(1, "done", 0, { since })], now: at }), "ship")?.count;
+  expect(ship(now - 24 * HOUR + 1000)).toBe(1);
   expect(ship(now - 24 * HOUR)).toBe(0);
+  // Both times are written as whole seconds, exactly 24 hours apart.
+  expect(ship(now + 500 - 24 * HOUR + 1, now + 500)).toBe(0);
 });
 
 test("a ticket is blocked only by an open item", () => {
@@ -93,13 +95,14 @@ test("a worker never names a ticket that is not on the floor", () => {
 });
 
 test("the order of the input does not matter", () => {
+  const flows: FloorInput["flows"] = [...input.flows!, { from: "ready", to: "build", moved24h: 2 }];
   const reversed = {
     ...input,
     tickets: input.tickets.map((t) => ({ ...t, blockedBy: [...t.blockedBy].reverse() })).reverse(),
     workers: [...input.workers!].reverse(),
-    flows: [...input.flows!].reverse()
+    flows: [...flows].reverse()
   };
-  expect(JSON.stringify(buildFloor(reversed))).toBe(JSON.stringify(buildFloor(input)));
+  expect(JSON.stringify(buildFloor(reversed))).toBe(JSON.stringify(buildFloor({ ...input, flows })));
 });
 
 test("no title, body or person's name reaches the snapshot", () => {

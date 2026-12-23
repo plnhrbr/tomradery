@@ -120,17 +120,19 @@ const by =
 export function buildFloor(input: FloorInput): FloorSnapshot {
   const { project, tickets, now, desk = null } = input;
   const open = new Set(tickets.filter(isOpen).map((t) => t.id));
+  // Compared as written, in whole seconds, so the snapshot's own times agree with what it holds.
+  const dayAgo = iso(now - DAY);
   const workers = [...(input.workers ?? [])].sort(by((w) => w.id));
 
   const items: FloorItem[] = [];
   for (const t of tickets) {
     const station = STATION_OF.get(t.status);
-    const since = t.since ?? t.updatedAt;
-    if (!station || t.kind === "epic" || (station === "ship" && now - since >= DAY)) continue;
+    const since = iso(t.since ?? t.updatedAt);
+    if (!station || t.kind === "epic" || (station === "ship" && since <= dayAgo)) continue;
     items.push({
       key: t.key,
       station,
-      since: iso(since),
+      since,
       blocked: isOpen(t) && t.blockedBy.some((id) => open.has(id)),
       needsPerson: t.needsPerson ?? false,
       worker: workers.find((w) => w.item === t.key && w.state !== "gone")?.id ?? null
@@ -161,7 +163,7 @@ export function buildFloor(input: FloorInput): FloorSnapshot {
     stations,
     items,
     workers: workers.map((w) => ({ ...w, item: w.item !== null && onFloor.has(w.item) ? w.item : null })),
-    flows: (input.flows ?? []).filter((f) => f.moved24h > 0).sort(by((f) => `${f.from} ${f.to}`)),
+    flows: (input.flows ?? []).filter((f) => f.moved24h > 0).sort(by((f) => `${f.from} ${f.to} ${f.moved24h}`)),
     desk
   });
 }
