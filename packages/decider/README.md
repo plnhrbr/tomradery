@@ -27,6 +27,15 @@ The command prints the code. In TypeScript, `decide({ text, codes, model })` als
 - The model gets the text as a JSON value in its own message, apart from the instructions. A text can still talk a weak model into the wrong *listed* code. That is one more reason why a code never gives permission.
 - Requests set `temperature` to 0. A model that refuses that setting gives `error: HTTP 400`.
 
+## Asking two models
+
+`decideTogether({ text, codes, models: [first, second] })` asks two different models the same question at once.
+
+- If both give the same code, that code stands. Anything else becomes 0 with a reason: `disagreed`, `one-abstained` or `both-abstained`. A model abstains when its answer is 0, whether it chose 0 or failed to answer. `answers` always holds both answers.
+- Pick models from different families, because relatives share blind spots. If both names look like one family, the result carries a `warning`; show it. The check only reads the names, so it misses a renamed model.
+- `checkShare` is the share of agreed answers marked `check: true` for a person to check: 0.05 (5%) unless you set another number from 0 to 1. **Agreement is a signal, not proof.** Two models can be wrong together, and only these checks show how often they are.
+- A hash of the text picks the answers to check, so a rerun picks the same ones. It is not a secret: someone who writes a text can work out whether it will be picked.
+
 ## Changing a list
 
 A published list never changes, because old answers must keep their meaning. To change one:
