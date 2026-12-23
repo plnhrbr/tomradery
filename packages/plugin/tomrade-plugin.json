@@ -14,7 +14,7 @@
   "main": "dist/index.js",
   "permissions": {
     "network": [],
-    "fs": "none",
+    "fs": "plugin",
     "exec": false
   },
   "authoredBy": "agent",
@@ -22,7 +22,9 @@
     "items",
     "tools",
     "contributions",
-    "agent"
+    "agent",
+    "projects",
+    "settings"
   ],
   "optional": [],
   "contributes": {
@@ -35,6 +37,9 @@
     ],
     "layouts": [
       "tomradery.floor"
+    ],
+    "settings": [
+      "tomradery.floor_file"
     ],
     "agentHooks": [
       "post-tool",

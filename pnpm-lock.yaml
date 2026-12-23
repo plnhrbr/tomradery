@@ -64,6 +64,9 @@ importers:
       '@tomradex/plugin-sdk':
         specifier: ^0.2.33
         version: 0.2.33
+      '@types/node':
+        specifier: ^26.0.0
+        version: 26.6.12
       esbuild:
         specifier: ^0.25.12
         version: 0.25.12

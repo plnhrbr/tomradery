@@ -1,17 +1,31 @@
 import { countOpen, FORGET_AFTER, hearSession, sessionWorker, type Session } from "@tomradery/core";
 import { z } from "zod";
-import { definePlugin, defineTool, requireProjectId } from "@tomradex/plugin-sdk";
+import { definePlugin, defineTool, requireProjectId, type Item } from "@tomradex/plugin-sdk";
+import { writeFloorFiles } from "./floor-file";
 
 /**
  * Tomradery. Every call to ctx returns a Promise; every id you register starts
  * with "tomradery" — the namespace Tomrade gives this plugin.
  */
 export default definePlugin({
-  inject: ["items", "tools", "contributions", "agent"],
+  inject: ["items", "tools", "contributions", "agent", "projects", "settings"],
   async apply(ctx) {
     // The live workers, by Tomrade's session id, which stays in here. Memory only: a restart starts empty.
     const workers = new Map<string, { id: string; projectId: string; session: Session }>();
     let seen = 0;
+    const workersOf = (projectId: string, items: Item[]) => {
+      const tickets = new Map(items.map((i) => [i.key, i]));
+      const now = Date.now();
+      return [...workers.values()]
+        .filter((w) => w.projectId === projectId)
+        .map((w) => sessionWorker(w.id, w.session, tickets.get(w.session.ticket ?? ""), now))
+        .filter((w) => w !== null);
+    };
+
+    const floorChanged = await writeFloorFiles(ctx, async (projectId) => {
+      const tickets = await ctx.items.list({ projectId });
+      return { tickets, workers: workersOf(projectId, tickets) };
+    });
 
     await ctx.agent.cliHook({
       // Only listens: it returns nothing, and takes nothing from the call but these fields.
@@ -21,6 +35,8 @@ export default definePlugin({
         const known = workers.get(sessionId);
         const session = hearSession(known?.session, { event, engine: agent, ticket }, now);
         if (session) workers.set(sessionId, { id: known?.id ?? `s-${++seen}`, projectId, session });
+        // Most hooks only say the session is still alive.
+        if (session?.since !== known?.session.since || session?.ticket !== known?.session.ticket) floorChanged(projectId);
       }
     });
 
@@ -33,12 +49,7 @@ export default definePlugin({
         input: z.object({ projectId: z.string().optional() }),
         execute: async ({ projectId }, inv) => {
           const pid = requireProjectId("tomradery_workers", projectId, inv);
-          const tickets = new Map((await ctx.items.list({ projectId: pid })).map((i) => [i.key, i]));
-          const now = Date.now();
-          return [...workers.values()]
-            .filter((w) => w.projectId === pid)
-            .map((w) => sessionWorker(w.id, w.session, tickets.get(w.session.ticket ?? ""), now))
-            .filter((w) => w !== null);
+          return workersOf(pid, await ctx.items.list({ projectId: pid }));
         }
       })
     );

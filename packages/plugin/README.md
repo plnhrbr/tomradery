@@ -1,6 +1,6 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, counts the project's open issues, as an agent tool and in the status bar, and keeps a live list of the agent sessions at work.
+The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, and can write the floor to a file for other windows.
 
 ## Floor
 
@@ -14,7 +14,7 @@ It knows only the view's tickets: when the view filters out an open blocker, the
 
 ## Live workers
 
-The plugin listens to the hooks of coding agents and lists their sessions as workers, in the shape of the floor snapshot. Agents read the list with the tool `tomradery_workers`; nothing draws it yet.
+The plugin listens to the hooks of coding agents and lists their sessions as workers, in the shape of the floor snapshot. Agents read the list with the tool `tomradery_workers`, and the floor file includes it; the Floor layout does not draw it yet.
 
 | State | When |
 |---|---|
@@ -32,6 +32,14 @@ Know its limits:
 - **Quiet is not always stuck.** One tool that runs for more than 15 minutes looks stuck until it returns.
 - **A permission prompt has no hook here.** A session waiting for you to allow a tool looks `working`, then `stuck`.
 - **A crash has no hook either.** Such a session stays `stuck` or `waiting` until it has been silent for a day, then it is dropped.
+
+## Floor file
+
+Lets other windows, such as Factorio, draw the same floor. Settings → Tomradery floor file has one box per project, off by default, with the file's full path under it.
+
+While a box is on, the plugin rewrites that file on change, at most once a second, and at least every 20 seconds. It replaces the file whole, so a reader never sees half of one. Turning the box off or unloading the plugin removes it. A project made while Tomrade runs gets its box after a restart.
+
+The file holds ticket keys, worker ids, counts, states and times, never titles or names. `floorSnapshotSchema` in `packages/core` is its shape.
 
 ## Develop
 
