@@ -1,4 +1,5 @@
 export * from "./floor";
+export * from "./moves";
 export * from "./workers";
 export * from "./belt";
 
