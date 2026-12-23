@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -31,6 +31,8 @@ describe("which sessions count", () => {
     expect(found([user(0, talk("Tomradery", "RAD", 'Implement RAD-7 — "Paint"'))])).toEqual(["builder RAD-7"]);
     expect(found([user(0, "please go on", { gitBranch: "rad-8/roof" })])).toEqual(["builder RAD-8"]);
     expect(found([user(0, "Work on RAD-9: Write the guide.", { gitBranch: "HEAD" })])).toEqual(["writer RAD-9"]);
+    expect(found([user(0, "Work on RAD-9: Write the guide.", { gitBranch: "rad-9/guide" })])).toEqual(["writer RAD-9"]);
+    expect(found([user(0, "Work on RAD-9", { gitBranch: "rad-9/roof" })])).toEqual(["builder RAD-9"]);
   });
 
   it("leaves out another project's session, also in this project's folder and when it mentions this one", () => {
@@ -84,10 +86,13 @@ const session = () =>
     agent(1, { type: "text", text: "I will run the tests." }, { type: "tool_use", id: "c1", name: "Bash", input: { command: `T=${TOKEN} pnpm test` } }),
     user(2, [{ type: "tool_result", tool_use_id: "c1", is_error: true, content: "Exit code 1\none test failed" }]),
     user(3, "try again"),
-    agent(4, { type: "tool_use", id: "c2", name: "Read", input: { file_path: "paint.ts", api_key: "short" } }),
-    user(5, [{ type: "tool_result", tool_use_id: "c2", content: [{ type: "text", text: "export const paint = 1;" }] }]),
+    agent(4, { type: "tool_use", id: "c2", name: "Read", input: { file_path: "paint.ts", api_key: "short", secretKey: "hunter2", password: 1234, tokens: ["hunter3"] } }),
+    user(5, [{ type: "tool_result", tool_use_id: "c2", content: [{ type: "text", text: "export const paint = 1;" }] }, { type: "text", text: "and stop" }]),
     { type: "pr-link", timestamp: at(6), prUrl: "https://github.com/o/r/pull/3" }
   ])[0]!;
+
+const pull = (more = {}) =>
+  JSON.stringify({ state: "MERGED", body: "", headRefName: "rad-7/paint", isCrossRepository: false, createdAt: at(10), closedAt: at(20), reviews: [], ...more });
 
 const REVIEW = "What this change does: paints.\n\n### Must fix\n1. **Drips**\n\n### Should fix\n2. **Colour**\n3. **Brush**\n\nVerdict: fix 1 first.";
 
@@ -95,11 +100,12 @@ describe("outcome", () => {
   it("reports what GitHub and Tomrade say", async () => {
     const outcome = await findOutcome(session(), async (command, args) => {
       if (command === "tomrade") return JSON.stringify({ evidence: { reviews: [{ decision: "changes-requested" }, { decision: "accepted" }] } });
-      if (args[0] === "pr") return JSON.stringify({ state: "MERGED", body: `Mine.\n\n${REVIEW}`, headRefName: "rad-7/paint", reviews: [] });
+      if (args[0] === "pr") return pull({ body: `Mine.\n\n${REVIEW}` });
       return JSON.stringify([
-        { status: "completed", conclusion: "failure" },
-        { status: "completed", conclusion: "success" },
-        { status: "in_progress", conclusion: "" }
+        { status: "completed", conclusion: "failure", createdAt: at(11) },
+        { status: "completed", conclusion: "success", createdAt: at(12) },
+        { status: "in_progress", conclusion: "", createdAt: at(13) },
+        { status: "completed", conclusion: "failure", createdAt: at(30) }
       ]);
     });
     expect(outcome).toEqual({
@@ -108,6 +114,18 @@ describe("outcome", () => {
       findings: "1 must fix, 2 should fix",
       verdict: "sent back, then accepted, then merged"
     });
+  });
+
+  it("says which of several pull requests it means, and nothing about a fork's checks", async () => {
+    const piece = session();
+    piece.rows.push({ type: "pr-link", prUrl: "https://github.com/o/r/pull/4" });
+    const outcome = await findOutcome(piece, async (command, args) => {
+      if (command === "tomrade") throw new Error("not running");
+      if (args[0] === "run") return JSON.stringify([{ status: "completed", conclusion: "failure", createdAt: at(11) }]);
+      return args[2]?.endsWith("3") ? pull({ state: "CLOSED", reviews: [{ state: "CHANGES_REQUESTED" }] }) : pull({ isCrossRepository: true });
+    });
+    expect(outcome.verdict).toBe("sent back on GitHub (#3), then merged (#4)");
+    expect(outcome.checks).toBe("1 of 1 runs failed (#3)");
   });
 
   it("says Unknown when nobody answers", async () => {
@@ -134,12 +152,16 @@ describe("what gets written", () => {
   it("writes a session in full, with keys masked", () => {
     const text = inFull(session());
     expect(text).toContain("export const paint = 1;");
-    expect(text).toContain("api_key: [masked]");
+    expect(text).toContain("## Person\n\nand stop");
+    expect(text).toContain("api_key: [masked]\nsecretKey: [masked]\npassword: [masked]\ntokens: [masked]");
     expect(text).not.toContain(TOKEN.slice(0, 12));
   });
 
   it.each([
     [`Authorization: Bearer ${"x1".repeat(10)}`, "Authorization: Bearer [masked]"],
+    ["Authorization: Bearer abcdefghijklmnop", "Authorization: Bearer [masked]"],
+    ["Authorization: Basic abcdefghijklmnop", "Authorization: Basic [masked]"],
+    ["-----BEGIN PGP PRIVATE KEY BLOCK-----\nabc\n-----END PGP PRIVATE KEY BLOCK-----", "[masked]"],
     ["AWS_SECRET_ACCESS_KEY=abc/def+123", "AWS_SECRET_ACCESS_KEY=[masked]"],
     [String.raw`{\"password\": \"two words\"}`, String.raw`{\"password\": \"[masked]\"}`],
     ["curl --token abcdef123", "curl --token [masked]"],
@@ -158,5 +180,8 @@ describe("what gets written", () => {
     expect(() => privateFolder(join(repo, "open"), repo)).toThrow("Nothing written");
     expect(existsSync(join(repo, "open"))).toBe(false);
     expect(readFileSync(privateFolder(join(repo, ".samples/a"), repo)("x.md", "hi"), "utf8")).toBe("hi");
+    mkdirSync(join(repo, "docs"));
+    symlinkSync(join(repo, "docs"), join(repo, ".samples/link"));
+    expect(() => privateFolder(join(repo, ".samples/link"), repo)).toThrow("Nothing written");
   });
 });

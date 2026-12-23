@@ -8,12 +8,12 @@
  *
  * One piece of work is:
  * - builder: a session on one of this project's coding tickets
- * - writer: a session on one of its other tickets. A session doesn't say whether its ticket is a document
+ * - writer: a session on one of its other tickets, which Tomrade opens with "Work on RAD-1:". A session doesn't say whether its ticket is a document
  * - on-duty: one message from the person in the project's main conversation, and everything up to the next one
  */
 import { execFile, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { globSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { globSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,19 +26,21 @@ export type Role = (typeof ROLES)[number];
 
 const MASK = "[masked]";
 const SECRET_NAME = "(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|passw(?:or)?d|credential|authorization|cookie)";
-const secretName = new RegExp(`${SECRET_NAME}$`, "i");
+const secretName = new RegExp(`${SECRET_NAME}\\w*$`, "i");
 const SECRETS: [RegExp, string][] = [
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, MASK],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY[A-Z ]*-----|$)/g, MASK],
   [/\b(?:sk|pk|rk)[-_][\w-]{16,}/g, MASK],
   [/\b(?:gh[a-z]_|github_pat_|glpat-|npm_|hf_|xox[a-z]-|xapp-)[\w-]{10,}/g, MASK],
   [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, MASK],
   [/\bAIza[\w-]{30,}/g, MASK],
   [/\beyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)?/g, MASK],
-  [/\b(Bearer|Basic)\s+(?=\S*[\d+/=])[\w.~+/=-]{8,}/gi, `$1 ${MASK}`],
+  [/(authorization(?:\\?["'])?\s*[:=]\s*\\?["']?(?:[a-z]+\s+)?)[^\s"'\\]+/gi, `$1${MASK}`],
+  [/\b(Bearer)\s+[\w.~+/=-]{6,}/gi, `$1 ${MASK}`],
+  [/\b(Basic)\s+(?=\S*[\d+/=])[\w.~+/=-]{8,}/gi, `$1 ${MASK}`],
   [/(\b[a-z][a-z\d+.-]{0,30}:\/\/[^\s:/@]*:)[^\s/@]+@/gi, `$1${MASK}@`],
   // NAME="value" (also inside escaped JSON), NAME=value and --name value.
   [new RegExp(`(${SECRET_NAME}\\w*(?:\\\\?["'])?\\s*[:=]\\s*\\\\?["'])(?!Bearer |Basic |\\[masked)[^"'\\\\\\n]+`, "gi"), `$1${MASK}`],
-  [new RegExp(`(${SECRET_NAME}\\w*(?:\\\\?["'])?\\s*[:=]\\s*)(?!Bearer |Basic |\\[masked)[^\\s"'\\\\]{6,}`, "gi"), `$1${MASK}`],
+  [new RegExp(`(${SECRET_NAME}\\w*(?:\\\\?["'])?\\s*[:=]\\s*)(?!Bearer |Basic |\\[masked)[^\\s"'\\\\]{4,}`, "gi"), `$1${MASK}`],
   [new RegExp(`(--[\\w-]{0,40}${SECRET_NAME}\\s+["']?)(?!\\[masked)[^\\s"']{6,}`, "gi"), `$1${MASK}`]
 ];
 
@@ -46,7 +48,7 @@ export const mask = (text: string) => SECRETS.reduce((t, [pattern, to]) => t.rep
 
 /** Masks every string on the way in, so nothing later can print, or cut in half, a key it never saw. */
 const parseMasked = (json: string): unknown =>
-  JSON.parse(json, (name, value: unknown) => (typeof value !== "string" ? value : secretName.test(name) ? MASK : mask(value)));
+  JSON.parse(json, (name, value: unknown) => (secretName.test(name) ? MASK : typeof value === "string" ? mask(value) : value));
 
 interface Block {
   type: string;
@@ -123,7 +125,7 @@ export function piecesOf(session: string, all: Row[]): Piece[] {
     return text ? [{ at, text }] : [];
   });
   const opening = starts[0]?.text ?? "";
-  const named = /^(?:(Implement|Bootstrap)|Continue|Work on|<review-comments ticket=)\W*([A-Z]+-\d+)\b/.exec(asked(opening));
+  const named = /^(?:(Implement|Bootstrap)|Continue|(Work on)|<review-comments ticket=)\W*([A-Z]+-\d+)\b(:?)/.exec(asked(opening));
   const branch = rows.flatMap((r) => /^([a-z]+-\d+)\//i.exec(r.gitBranch ?? "")?.[1]?.toUpperCase() ?? [])[0];
 
   if (!named && projectOf(opening)) {
@@ -133,9 +135,10 @@ export function piecesOf(session: string, all: Row[]): Piece[] {
       return project === PROJECT ? piece(`${session}.${i + 1}`, "on-duty", rows.slice(at, starts[i + 1]?.at)) : [];
     });
   }
-  const ticket = named?.[2] ?? branch;
+  const ticket = named?.[3] ?? branch;
   if (!ticket?.startsWith(`${PREFIX}-`)) return [];
-  return piece(session, branch || named?.[1] ? "builder" : "writer", rows, ticket);
+  const general = named?.[2] && named[4];
+  return piece(session, !general && (branch || named?.[1]) ? "builder" : "writer", rows, ticket);
 }
 
 /** This project's pieces in the saved sessions that ended after `since`. */
@@ -169,6 +172,17 @@ export function draw(pieces: Piece[], seed: string, count: number): Piece[] {
 
 /** Runs a command and gives what it printed. Rejects when it fails. */
 export type Run = (command: string, args: string[]) => Promise<string>;
+
+interface Pull {
+  state: string;
+  body: string;
+  headRefName: string;
+  isCrossRepository: boolean;
+  createdAt: string;
+  closedAt: string | null;
+  reviews: { state: string }[];
+}
+const PULL_FIELDS = "state,body,headRefName,isCrossRepository,createdAt,closedAt,reviews";
 
 export interface Outcome {
   pullRequest?: string;
@@ -206,18 +220,19 @@ export async function findOutcome(piece: Piece, run: Run): Promise<Outcome> {
   );
   const pulls = await Promise.all(
     urls.map(async (url) => {
-      const pull = await ask<{ state: string; body: string; headRefName: string; reviews: { state: string }[] }>(
-        "gh",
-        ["pr", "view", url, "--json", "state,body,headRefName,reviews"]
-      );
+      const pull = await ask<Pull>("gh", ["pr", "view", url, "--json", PULL_FIELDS]);
       const repository = url.split("/").slice(3, 5).join("/");
+      // `gh pr checks` knows only the last commit and would hide a failure that was fixed since. The branch keeps them
+      // all, but counts only while this pull request was open. A fork's branch name means nothing in this repository.
       const runs =
         pull &&
-        (await ask<{ status: string; conclusion: string }[]>("gh", [
+        !pull.isCrossRepository &&
+        (await ask<{ status: string; conclusion: string; createdAt: string }[]>("gh", [
           ...["run", "list", "--repo", repository, "--branch", pull.headRefName],
-          ...["--limit", "100", "--json", "status,conclusion"]
+          ...["--limit", "100", "--json", "status,conclusion,createdAt"]
         ]));
-      return { url, pull, runs: runs?.filter((r) => r.status === "completed") };
+      const during = (at: string) => pull && at >= pull.createdAt && (!pull.closedAt || at <= pull.closedAt);
+      return { url, pull, runs: (runs || []).filter((r) => r.status === "completed" && during(r.createdAt)) };
     })
   );
   const ticket =
@@ -225,11 +240,12 @@ export async function findOutcome(piece: Piece, run: Run): Promise<Outcome> {
     (await ask<{ evidence?: { reviews?: { decision: string }[] } }>("tomrade", ["show", piece.ticket, "--json"]));
 
   // With several pull requests, each fact says which one it is about.
+  const about = (url: string) => (pulls.length > 1 ? ` (#${url.split("/").at(-1)})` : "");
   const each = (fact: (p: (typeof pulls)[number]) => string | undefined) =>
     pulls
       .flatMap((p) => {
         const said = fact(p);
-        return said ? [pulls.length > 1 ? `${said} (#${p.url.split("/").at(-1)})` : said] : [];
+        return said ? [said + about(p.url)] : [];
       })
       .join("; ") || undefined;
   const words: Record<string, string> = {
@@ -240,12 +256,14 @@ export async function findOutcome(piece: Piece, run: Run): Promise<Outcome> {
   };
   const verdicts = [
     ...((ticket && ticket.evidence?.reviews) || []).map((r) => words[r.decision]),
-    ...pulls.flatMap(({ pull }) => [...(pull?.reviews.map((r) => words[r.state]) ?? []), pull?.state === "MERGED" ? "merged" : undefined])
+    ...pulls.flatMap(({ url, pull }) =>
+      [...(pull?.reviews.map((r) => words[r.state]) ?? []), pull?.state === "MERGED" ? "merged" : undefined].map((w) => w && w + about(url))
+    )
   ].filter((w) => w !== undefined);
 
   return {
     pullRequest: pulls.map(({ url, pull }) => `${url} (${pull?.state.toLowerCase() ?? "state unknown"})`).join("; ") || undefined,
-    checks: each(({ runs }) => (runs?.length ? `${runs.filter((r) => /^(?:failure|timed_out|startup_failure)$/.test(r.conclusion)).length} of ${runs.length} runs failed` : undefined)),
+    checks: each(({ runs }) => (runs.length ? `${runs.filter((r) => /^(?:failure|timed_out|startup_failure)$/.test(r.conclusion)).length} of ${runs.length} runs failed` : undefined)),
     findings: each(({ pull }) => pull && reviewFindings(pull.body)),
     verdict: verdicts.join(", then ") || undefined
   };
@@ -309,23 +327,28 @@ ${failed.join("\n") || "No call reported an error."}
 export function inFull(piece: Piece): string {
   const parts = piece.rows.flatMap((row) => {
     const text = prompt(row);
-    if (text) return [`## Person\n\n${text}`];
-    return blocks(row).flatMap((b) => {
+    const person = text ? [`## Person\n\n${text}`] : [];
+    const rest = blocks(row).flatMap((b) => {
       if (row.type === "assistant" && b.type === "text" && b.text?.trim()) return [`## Said\n\n${b.text}`];
       if (b.type === "thinking" && b.thinking?.trim()) return [`## Thought\n\n${b.thinking}`];
       if (b.type === "tool_use") return [`## Called ${b.name}\n\n${Object.entries(b.input ?? {}).map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join("\n")}`];
       if (b.type === "tool_result") return [`## ${b.is_error ? "Failed" : "Result"}\n\n${textOf(b.content)}`];
       return [];
     });
+    return [...person, ...rest];
   });
   return `${heading(piece)}\n\n${parts.join("\n\n")}\n`;
 }
 
 /** Makes a folder for private text. Refuses one that git would pick up. */
 export function privateFolder(folder: string, cwd: string) {
-  const { status } = spawnSync("git", ["check-ignore", "--quiet", join(folder, "x.md")], { cwd });
-  if (status !== 0) throw new Error(`Nothing written: git does not ignore ${folder}`);
+  const check = (path: string) => {
+    const { status } = spawnSync("git", ["check-ignore", "--quiet", join(path, "x.md")], { cwd });
+    if (status !== 0) throw new Error(`Nothing written: git does not ignore ${path}`);
+  };
+  check(folder);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
+  check(realpathSync(folder)); // A link may lead out of the ignored folder.
   return (name: string, text: string) => {
     const file = join(folder, name);
     writeFileSync(file, text, { mode: 0o600 });
