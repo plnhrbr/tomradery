@@ -35,10 +35,14 @@
       "tomradery_workers"
     ],
     "statusItems": [
-      "tomradery"
+      "tomradery",
+      "tomradery.desk"
     ],
     "layouts": [
       "tomradery.floor"
+    ],
+    "sidebarModules": [
+      "tomradery.desk"
     ],
     "tables": [
       "plugin_tomradery_moves"

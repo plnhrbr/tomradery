@@ -23,7 +23,7 @@ const ticket = (status: string, version: number, rest: Partial<FloorTicket> = {}
   status,
   version,
   updatedAt: now,
-  blockedBy: [],
+  labels: [], blockedBy: [],
   ...rest
 });
 

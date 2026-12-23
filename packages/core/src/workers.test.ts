@@ -55,7 +55,7 @@ test.each([
   ["doing", { kind: "epic" }, "intake", null],
   ["cancelled", {}, "intake", null]
 ])("a worker whose ticket is %s %o stands at %s", (status, rest, station, item) => {
-  const ticket = { id: "id-1", key: "RAD-1", kind: "ticket", status, updatedAt: start, blockedBy: [], ...rest };
+  const ticket = { id: "id-1", key: "RAD-1", kind: "ticket", status, updatedAt: start, labels: [], blockedBy: [], ...rest };
   expect(sessionWorker("s-1", play([[0, "prompt"]])!, ticket, start)).toEqual({
     id: "s-1",
     station,

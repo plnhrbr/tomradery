@@ -1,12 +1,6 @@
 import { buildFloor } from "@tomradery/core";
-import type { LayoutModule, LayoutState } from "@tomradex/plugin-sdk";
+import type { LayoutModule } from "@tomradex/plugin-sdk";
 import { drawFloor } from "./draw-floor";
-
-type Item = LayoutState["items"][number];
-
-// The decision desk's rule: Verifying, or open with the label. RAD-22 makes it a function in core; use that then.
-const needsPerson = ({ status, labels }: Item) =>
-  status === "verifying" || (status !== "done" && status !== "cancelled" && labels.includes("needs-person"));
 
 /** The Floor layout. Tomrade mounts it in a sandboxed frame and hands it the view's tickets. */
 export default {
@@ -18,7 +12,7 @@ export default {
         // An empty view has no key to read the prefix from, and the drawing does not show it.
         project: items[0]?.key.split("-")[0] ?? "none",
         // Only the view's tickets reach a layout, so a blocker the view filters out counts as closed.
-        tickets: items.map((i) => ({ ...i, needsPerson: needsPerson(i) })),
+        tickets: items,
         now: Date.now()
       });
       drawFloor(root, snapshot, {

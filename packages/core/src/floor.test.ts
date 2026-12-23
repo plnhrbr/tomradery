@@ -10,6 +10,7 @@ const ticket = (n: number, status: string, hoursAgo: number, rest: Partial<Floor
   key: `RAD-${n}`,
   kind: "ticket",
   status,
+  labels: [],
   updatedAt: now - hoursAgo * HOUR,
   blockedBy: [],
   ...rest
@@ -24,7 +25,7 @@ const input: FloorInput = {
     ticket(2, "done", 2),
     ticket(3, "done", 24),
     ticket(4, "cancelled", 1),
-    ticket(5, "verifying", 1, { since: now - 5 * HOUR, needsPerson: true }),
+    ticket(5, "verifying", 1, { since: now - 5 * HOUR, waitingSince: now - 5 * HOUR }),
     ticket(6, "doing", 3, { blockedBy: ["id-2", "id-4"] }),
     ticket(7, "doing", 1, { blockedBy: ["id-6"] }),
     ticket(8, "todo", 6, { blockedBy: ["id-2", "id-7"] }),
@@ -41,7 +42,7 @@ const input: FloorInput = {
     { from: "review", to: "build", moved24h: 0 },
     { from: "build", to: "review", moved24h: 4 }
   ],
-  desk: { waiting: 1, oldestSince: "2026-12-23T01:30:00Z", decidedToday: 3, budget: 8 }
+  desk: { decidedToday: 3, budget: 8 }
 };
 
 const station = (floor: ReturnType<typeof buildFloor>, id: string) => floor.stations.find((s) => s.id === id);
@@ -55,7 +56,8 @@ test("an empty project still has all six stations", () => {
   const floor = buildFloor({ project: "RAD", tickets: [], now });
   expect(floor.stations.map((s) => s.id).sort()).toEqual(STATIONS.map((s) => s.id).sort());
   expect(floor.stations.every((s) => s.count === 0 && s.blocked === 0 && s.oldestSince === null)).toBe(true);
-  expect(floor).toMatchObject({ v: 1, items: [], workers: [], flows: [], desk: null });
+  expect(floor).toMatchObject({ v: 1, items: [], workers: [], flows: [] });
+  expect(floor.desk).toEqual({ waiting: 0, oldestSince: null, decidedToday: 0, budget: 0 });
 });
 
 test("a done ticket leaves Ship after 24 hours", () => {
