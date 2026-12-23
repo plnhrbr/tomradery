@@ -7,10 +7,11 @@ import plugin from "./index";
 interface Sandbox {
   projectId: string;
   createItem(title: string, patch?: Record<string, unknown>): { id: string; key: string };
-  updateItem(id: string, patch: Record<string, unknown>): unknown;
   items(): FloorInput["tickets"];
   tool(name: string, args?: unknown): Promise<unknown>;
+  updateItem(id: string, patch: Record<string, unknown>): unknown;
   statusItems(): Promise<{ id: string; text: string }[]>;
+  sidebarModules(): Promise<{ id: string; rows?: { label: string; href?: string }[] }[]>;
   check(name: string, ok: boolean, detail?: string): void;
 }
 
@@ -44,7 +45,7 @@ export default async function scenario(t: Sandbox) {
     {
       agent: { cliHook: async (spec: { handle: typeof handle }) => void (handle = spec.handle) },
       tools: { register: async (tool: { name: string; execute: typeof list }) => void (tool.name === "tomradery_workers" && (list = tool.execute)) },
-      contributions: { statusItem: async () => {}, layout: async () => {} },
+      contributions: { statusItem: async () => {}, sidebarModule: async () => {}, layout: async () => {} },
       items: { list: async () => t.items() },
       db: {
         migrate: async () => {},
@@ -52,12 +53,13 @@ export default async function scenario(t: Sandbox) {
         // It moved from Ready to Build an hour ago.
         all: async () => ["todo", "doing"].map((status) => ({ item: ticket.id, at: hourAgo, version: null, status }))
       },
+      oplog: { history: async () => [{ at: hourAgo, after: { status: "verifying" } }] },
       dataDir: path.join(scratch, "copy"),
       projects: { list: async () => [{ id: t.projectId, name: "Radery", keyPrefix: "RAD", archived: false }] },
       settings: { register: async () => {}, get: async () => ({ [t.projectId]: true }) },
       on: () => {},
       effect: () => {},
-      interval: (fn: () => unknown) => void (tick = fn)
+      interval: (fn: () => unknown, ms: number) => void (ms === 1000 && (tick = fn))
     } as never,
     undefined as never
   );
@@ -91,6 +93,11 @@ export default async function scenario(t: Sandbox) {
   t.check("the floor file lists the same workers", JSON.stringify(snapshot.workers) === seen, written);
   const marked = snapshot.items.filter((i) => i.needsPerson).map((i) => i.key);
   t.check("it marks what waits on a person", marked.join() === asks.map((i) => i.key).sort().join(), marked.join());
+  t.check(
+    "its desk counts them, and says since when",
+    snapshot.desk?.waiting === 2 && Date.parse(snapshot.desk.oldestSince ?? "") === Math.floor(hourAgo / 1000) * 1000,
+    JSON.stringify(snapshot.desk)
+  );
 
   t.check("it counts the moves", JSON.stringify(snapshot.flows) === '[{"from":"ready","to":"build","moved24h":1}]', JSON.stringify(snapshot.flows));
   const since = snapshot.items.find((i) => i.key === ticket.key)?.since;
@@ -104,6 +111,33 @@ export default async function scenario(t: Sandbox) {
   t.updateItem(ticket.id, { status: "verifying" });
   const moved = await flows();
   t.check("counts the moves it hears of", moved === '[{"from":"build","to":"review","moved24h":2},{"from":"review","to":"build","moved24h":1}]', moved);
+
+  // The desk starts empty: nothing is left in Verifying.
+  for (const { id } of [ticket, ...asks]) t.updateItem(id, { status: "done" });
+  const desk = async () => ({
+    status: (await t.statusItems()).find((s) => s.id === "tomradery.desk")?.text,
+    rows: (await t.sidebarModules()).find((m) => m.id === "tomradery.desk")?.rows ?? []
+  });
+  const empty = await desk();
+  t.check("an empty desk is one friendly line", !empty.status && empty.rows.length === 1 && !empty.rows[0].href, JSON.stringify(empty));
+
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const first = t.createItem("Accept the design", { status: "verifying" });
+  await pause();
+  const second = t.createItem("Pick a name", { labels: ["needs-person"] });
+  await pause();
+  t.updateItem(first.id, { title: "Accept the new design" });
+  const full = await desk();
+  t.check("the status bar counts what waits", full.status === "2 waiting · 0m", full.status);
+  t.check(
+    "the longest wait is first, and an edit does not restart it",
+    full.rows.length === 2 && full.rows[0].label.endsWith("Accept the new design") && full.rows[1].label.endsWith("Pick a name"),
+    JSON.stringify(full.rows)
+  );
+  t.check("a row links to its ticket", full.rows.every((r) => r.href?.startsWith(`tomrade://item/${t.projectId}/`)));
+  t.updateItem(first.id, { status: "done" });
+  t.updateItem(second.id, { labels: [] });
+  t.check("a decided ticket leaves the desk", !(await desk()).status);
 
   await floorFile(t, path.join(scratch, "writer"), path.basename(shown));
 }

@@ -1,9 +1,19 @@
-import { countOpen, FORGET_AFTER, hearSession, sessionWorker, type FloorTicket, type Session } from "@tomradery/core";
+import {
+  countOpen,
+  deskQueue,
+  FORGET_AFTER,
+  formatWait,
+  hearSession,
+  sessionWorker,
+  waitingSince,
+  waitsOnPerson,
+  type FloorTicket,
+  type Session
+} from "@tomradery/core";
 import { z } from "zod";
-import { definePlugin, defineTool, requireProjectId } from "@tomradex/plugin-sdk";
+import { definePlugin, defineTool, requireProjectId, type Item } from "@tomradex/plugin-sdk";
 import { writeFloorFiles } from "./floor-file";
 import { trackMoves } from "./moves";
-import { needsPerson } from "./needs-person";
 
 /**
  * Tomradery. Every call to ctx returns a Promise; every id you register starts
@@ -24,10 +34,21 @@ export default definePlugin({
         .filter((w) => w !== null);
     };
 
+    /** The tickets, each one that waits on a person with the time its wait began, from its own history. */
+    const timeWaits = <T extends FloorTicket>(projectId: string, tickets: T[]): Promise<T[]> =>
+      Promise.all(
+        tickets.map(async (ticket) => {
+          if (!waitsOnPerson(ticket)) return ticket;
+          const history = await ctx.oplog.history(projectId, "item", ticket.id, 200);
+          // Tomrade types `after` as unknown; for an item's own history it is the item.
+          return { ...ticket, waitingSince: waitingSince(ticket, history as { at: number; after: Item | null }[]) };
+        })
+      );
+
     const moves = await trackMoves(ctx);
     const floorChanged = await writeFloorFiles(ctx, async (projectId) => {
       const { tickets, flows } = await moves(projectId);
-      return { tickets: tickets.map((t) => ({ ...t, needsPerson: needsPerson(t) })), workers: workersOf(projectId, tickets), flows };
+      return { tickets: await timeWaits(projectId, tickets), workers: workersOf(projectId, tickets), flows };
     });
 
     await ctx.agent.cliHook({
@@ -89,5 +110,38 @@ export default definePlugin({
     });
 
     await ctx.contributions.layout({ id: "tomradery.floor", title: "Floor", icon: "i-stack", module: "dist/layout.js" });
+
+    /** What waits on a person in a project, longest wait first, timed from each ticket's own history. */
+    const desk = async (projectId: string) => deskQueue(await timeWaits(projectId, await ctx.items.list({ projectId })));
+
+    await ctx.contributions.statusItem({
+      id: "tomradery.desk",
+      title: "Waiting on a person, and the longest wait",
+      icon: "i-user",
+      text: async ({ projectId }) => {
+        const waiting = projectId ? await desk(projectId) : [];
+        return waiting.length ? `${waiting.length} waiting · ${formatWait(Date.now() - waiting[0].since)}` : null;
+      }
+    });
+
+    await ctx.contributions.sidebarModule({
+      id: "tomradery.desk",
+      title: "Decision desk",
+      icon: "i-user",
+      rows: async ({ projectId }) => {
+        const waiting = await desk(projectId);
+        if (!waiting.length) return [{ id: "empty", label: "All clear. Nothing is waiting on you." }];
+        return waiting.map(({ ticket, since }) => ({
+          id: ticket.id,
+          label: `${ticket.key} ${ticket.title}`,
+          count: formatWait(Date.now() - since),
+          // Tomrade 0.34 ignores its own links on a plugin's row; RAD-62 asks it to follow them.
+          href: `tomrade://item/${encodeURIComponent(projectId)}/${encodeURIComponent(ticket.key)}`
+        }));
+      }
+    });
+
+    // Tomrade re-reads both after every write; this keeps the waits moving while nothing is written.
+    ctx.interval(() => ctx.contributions.refresh(), 60_000);
   }
 });

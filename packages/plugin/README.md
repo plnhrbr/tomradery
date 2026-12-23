@@ -1,6 +1,6 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, counts how many tickets moved between stations, and can write the floor to a file for other windows.
+The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, lists what waits on a person, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, counts how many tickets moved between stations, and can write the floor to a file for other windows.
 
 ## Floor
 
@@ -11,6 +11,12 @@ A no-entry sign is a blocked ticket, a figure is one waiting on a person, and a 
 It is read-only: click a ticket, or press Enter on it, to open it. Tab moves between stations, the arrow keys along a queue.
 
 It knows only the view's tickets: when the view filters out an open blocker, the ticket it blocks does not look blocked.
+
+## Decision desk
+
+The sidebar lists what waits on a person, longest wait first; the status bar shows how many, and the longest wait. A ticket waits when it is Verifying, or is open and labelled `needs-person`. Editing it does not restart its wait.
+
+Each row links to its ticket, but Tomrade 0.34 does not follow such links yet.
 
 ## Live workers
 

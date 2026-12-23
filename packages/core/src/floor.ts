@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { deskQueue, isOpen, waitsOnPerson } from "./desk";
 
 /** The six stations in work order, the order a floor draws them in. A snapshot lists them by id. */
 export const STATIONS = [
@@ -77,13 +78,14 @@ export interface FloorTicket {
   key: string;
   kind: string;
   status: string;
+  labels: readonly string[];
   updatedAt: number;
   /** Ids of the items that block this one. */
   blockedBy: readonly string[];
   /** When it reached its station, if known; otherwise `updatedAt` stands in. */
   since?: number;
-  /** It waits on a person. The caller decides; false when left out. */
-  needsPerson?: boolean;
+  /** When it began waiting on a person, if known (see `waitingSince`); otherwise `updatedAt` stands in. */
+  waitingSince?: number;
 }
 
 export interface FloorInput {
@@ -93,7 +95,8 @@ export interface FloorInput {
   tickets: readonly FloorTicket[];
   workers?: readonly FloorWorker[];
   flows?: readonly FloorFlow[];
-  desk?: FloorDesk | null;
+  /** The day's decisions and their budget; zeros when left out. What waits is worked out from the tickets. */
+  desk?: Pick<FloorDesk, "decidedToday" | "budget">;
   /** The current time, in epoch milliseconds. */
   now: number;
 }
@@ -109,7 +112,6 @@ export const STATION_OF = new Map<string, FloorItem["station"]>([
 ]);
 
 export const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
-const isOpen = (t: FloorTicket) => t.status !== "done" && t.status !== "cancelled";
 // Code-unit order, not localeCompare: the same on every machine.
 const by =
   <T>(sortKey: (value: T) => string) =>
@@ -128,7 +130,15 @@ export function stationOf(t: FloorTicket, now: number): FloorItem["station"] | u
 
 /** Turns a project's tickets into a version 1 floor snapshot. Throws when a key or id does not look like one. */
 export function buildFloor(input: FloorInput): FloorSnapshot {
-  const { project, tickets, now, desk = null } = input;
+  const { project, tickets, now } = input;
+  const waiting = deskQueue(tickets);
+  const desk: FloorDesk = {
+    decidedToday: 0,
+    budget: 0,
+    ...input.desk,
+    waiting: waiting.length,
+    oldestSince: waiting.length ? iso(waiting[0].since) : null
+  };
   const open = new Set(tickets.filter(isOpen).map((t) => t.id));
   const workers = [...(input.workers ?? [])].sort(by((w) => w.id));
 
@@ -141,7 +151,7 @@ export function buildFloor(input: FloorInput): FloorSnapshot {
       station,
       since: iso(t.since ?? t.updatedAt),
       blocked: isOpen(t) && t.blockedBy.some((id) => open.has(id)),
-      needsPerson: t.needsPerson ?? false,
+      needsPerson: waitsOnPerson(t),
       worker: workers.find((w) => w.item === t.key && w.state !== "gone")?.id ?? null
     });
   }
@@ -150,7 +160,7 @@ export function buildFloor(input: FloorInput): FloorSnapshot {
   const onFloor = new Set(items.map((i) => i.key));
   const stations = STATIONS.map(({ id, label }): FloorStation => {
     if (id === "desk") {
-      return { id, label, count: desk?.waiting ?? 0, blocked: 0, oldestSince: desk?.oldestSince ?? null };
+      return { id, label, count: desk.waiting, blocked: 0, oldestSince: desk.oldestSince };
     }
     const here = items.filter((i) => i.station === id);
     return {
