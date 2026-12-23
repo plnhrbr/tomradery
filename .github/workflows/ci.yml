@@ -23,3 +23,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      # Left out of `pnpm verify`, so this is the only place it always runs.
+      - run: pnpm -C tools/reviewer test

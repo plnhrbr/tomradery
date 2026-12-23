@@ -11,7 +11,7 @@
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
     "lint": "eslint .",
-    "test": "pnpm -r run test",
+    "test": "pnpm -r --filter '!@tomradery/reviewer' run test",
     "check": "pnpm -r run check",
     "grade": "node packages/decider/src/grade.ts",
     "score": "node packages/decider/src/score.ts",
