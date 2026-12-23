@@ -36,3 +36,14 @@ A published list never changes, because old answers must keep their meaning. To 
 3. Add the new file to `PUBLISHED` in `src/index.test.ts`. The failing test prints the value to use.
 
 `pnpm test` refuses a list with a number or name used twice, a missing 0, a number reused from an earlier version, or wording that gives permission or approves something. That last check looks for known words, so read new wording yourself too.
+
+## Grading
+
+`pnpm grade`, from the repository root, shows public GitHub issues one at a time next to the code list. Press the number of the code that fits; `s` skips, `u` undoes, `m` shows a long text whole, `q` stops. Every answer is saved at once, so stop whenever you like. A skipped example comes back next time.
+
+- **People grade, never an AI.** The grades are what a decider is measured against. The tool shows no model's answer and not the other grader's either.
+- **A second person** runs `pnpm grade --second`. When both have graded the same text for some examples, the tool says on leaving how often they agreed.
+- Grades go to `examples/grades/`, one file per grader, called first and second. Commit them. A grade holds the issue's link, a fingerprint of the text as it was then, the code, the list with its version and the date, and no name.
+- Texts are fetched when needed into `examples/.cache/`, which git ignores. GitHub allows 60 an hour without a token; `GITHUB_TOKEN=$(gh auth token) pnpm grade` raises that.
+
+[`examples/ticket-sorting.v1.jsonl`](../../examples/ticket-sorting.v1.jsonl) lists the 500 issues, 20 from each of 25 public repositories. `src/pick-examples.ts` drew them and says how to repeat the draw.
