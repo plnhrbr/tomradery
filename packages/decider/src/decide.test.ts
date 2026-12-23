@@ -1,10 +1,12 @@
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { text as readAll } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { decide, parseCodeList } from "./index";
 
 const codesFile = fileURLToPath(new URL("../codes/ticket-sorting.v1.json", import.meta.url));
@@ -178,6 +180,19 @@ test("the command refuses wrong use without repeating the arguments", async () =
   const mistaken = await run(["--codes", codesFile, "--model", "small", TEXT]);
   expect(mistaken).toEqual(usage);
   expect(mistaken.err).not.toContain(TEXT);
-  expect(await run(["--codes", "missing.json", "--model", "small"])).toMatchObject({ out: "", exit: 1 });
+  expect(sent).toHaveLength(0);
+});
+
+test("the command refuses a bad code list without repeating its path or content", async () => {
+  const refused = (why: string) => ({ out: "", err: `cannot use the code list: ${why}\n`, exit: 1 });
+  expect(await run(["--codes", TEXT, "--model", "small"])).toEqual(refused("ENOENT"));
+
+  const dir = mkdtempSync(join(tmpdir(), "decider-"));
+  onTestFinished(() => rmSync(dir, { recursive: true }));
+  const file = join(dir, "ticket.txt");
+  for (const content of [TEXT, JSON.stringify({ [TEXT]: TEXT })]) {
+    writeFileSync(file, content);
+    expect(await run(["--codes", file, "--model", "small"])).toEqual(refused("not a valid list"));
+  }
   expect(sent).toHaveLength(0);
 });

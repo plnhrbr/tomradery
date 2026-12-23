@@ -23,7 +23,8 @@ function readCodes(file: string): CodeList {
   try {
     return parseCodeList(JSON.parse(readFileSync(file, "utf8")));
   } catch (error) {
-    return fail(`cannot use the code list: ${error instanceof Error ? error.message : error}`);
+    // The message can quote the path or the file, and either may be the text by mistake.
+    return fail(`cannot use the code list: ${(error as NodeJS.ErrnoException).code ?? "not a valid list"}`);
   }
 }
 
