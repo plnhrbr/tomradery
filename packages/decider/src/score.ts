@@ -6,6 +6,7 @@ import { type CodeList, decide, type Decision, parseCodeList } from "./index.ts"
 
 const LIST = "ticket-sorting.v1";
 const Z = 1.96; // 95%
+const WARM_UP_MS = 300_000;
 
 /** A share or an average with its 95% interval. Without data only `n` is there; an average of one value has no interval. */
 export type Measure = { n: number; count?: number; value?: number; low?: number; high?: number };
@@ -35,7 +36,7 @@ export type Price = { input: number; output: number };
 /** One decider's answer to one example. `ms` and `cost` are missing when they are unknown or mean nothing. */
 export type Answer = { code: number; reason?: string; ms?: number; cost?: number };
 
-/** `price` is in dollars per million tokens. A failed call took no decision, so its time does not count as speed. */
+/** `price` is in dollars per million tokens. The time of a timeout or an unusable reply counts, or a slow decider would look fast. An error says nothing about speed. */
 export const toAnswer = ({ code, reason, ms, tokens }: Decision, price?: Price): Answer => ({
   code,
   reason,
@@ -192,7 +193,7 @@ export function report(run: Run, list: CodeList) {
       ])
     ),
     `The baseline always answers ${name(commonest(run.examples.map((e) => e.code)))}, the code people gave most often. A decider that does no better is not worth asking.`,
-    "Speed is for one question at a time, without failed calls. Cost needs prices and a server that reports tokens."
+    "Speed is for one question at a time. Timeouts and unusable replies count, because they take time too; calls that ended in an error do not. Cost needs prices and a server that reports tokens."
   ];
 
   if (a && b && comparison) {
@@ -253,7 +254,7 @@ async function main() {
       : text === undefined
         ? "gone from GitHub"
         : fingerprint(text) !== print
-          ? "edited since they were graded"
+          ? "edited since, with no copy of the graded text"
           : undefined;
     if (why) left[why] = (left[why] ?? 0) + 1;
     else graded.push({ url, code, text: text! });
@@ -263,9 +264,9 @@ async function main() {
   const run: Run = { date: new Date().toISOString(), examples: graded.map(({ url, code }) => ({ url, code })), left, models: [] };
   // One model after the other, so a local server does not swap models between questions.
   for (const { name, price } of models) {
-    // The first call loads the model and shows whether it can be reached at all, so it is not measured.
-    const { reason, detail } = await decide({ text: graded[0]!.text, codes: list, model: name });
-    if (reason === "error") throw new Error(`${name}: ${detail}`);
+    // The first call loads the model, which can take minutes, and shows whether it can be reached at all. It is not measured.
+    const { reason, detail } = await decide({ text: graded[0]!.text, codes: list, model: name, timeoutMs: WARM_UP_MS });
+    if (reason === "error" || reason === "timeout") throw new Error(`${name}: ${detail ?? "no answer to the first call"}`);
     const answers: Answer[] = [];
     for (const { text } of graded) {
       answers.push(toAnswer(await decide({ text, codes: list, model: name }), price));

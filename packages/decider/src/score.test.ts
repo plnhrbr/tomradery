@@ -57,6 +57,7 @@ test("speed and cost leave out what was not measured", () => {
   expect(s.costPerThousand.n).toBe(1);
   expect(s.costPerThousand.value).toBeCloseTo(2);
   expect(s.zeros).toEqual({ error: 1 });
+  expect(toAnswer({ ...decision, code: 0, reason: "timeout" }).ms).toBe(500);
   expect(toAnswer({ ...decision, tokens: { input: 1, output: 1 } }).cost).toBeUndefined();
 });
 

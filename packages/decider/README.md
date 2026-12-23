@@ -63,5 +63,5 @@ Each run writes a Markdown report and a JSON file with every answer to `examples
 - **Every rate has its sample size and a 95% interval.** With two models, the report compares them on the examples both answered and says when there are too few to tell them apart.
 - **Two models also get a row together**: the code both gave, or 0 when they differ.
 - **The baseline** always answers the code people gave most often, apart from 0. A decider has to beat it.
-- Examples that were edited or deleted since they were graded are left out and counted.
-- One extra call per model comes first and is not measured. It loads the model and stops the run if the server cannot be reached.
+- **A grade belongs to the text the person saw.** A copy of that text in `examples/.cache/` is used even if the issue changed later. Without one the issue is fetched, and left out and counted if it was edited or deleted since. For many texts, put `GITHUB_TOKEN=$(gh auth token)` before the command, as for grading.
+- One extra call per model comes first and is not measured. It loads the model, for up to five minutes, and stops the run if no answer comes.
