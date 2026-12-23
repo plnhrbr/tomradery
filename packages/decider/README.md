@@ -47,3 +47,21 @@ A published list never changes, because old answers must keep their meaning. To 
 - Texts are fetched when needed into `examples/.cache/`, which git ignores. GitHub allows 60 an hour without a token; `GITHUB_TOKEN=$(gh auth token) pnpm grade` raises that.
 
 [`examples/ticket-sorting.v1.jsonl`](../../examples/ticket-sorting.v1.jsonl) lists the 500 issues, 20 from each of 25 public repositories. `src/pick-examples.ts` drew them and says how to repeat the draw.
+
+## Scoring
+
+```sh
+pnpm score --models <a>,<b> --prices 0.10/0.40,0/0
+```
+
+This asks one or two models about every example the first grader graded and compares their answers with that person's. It uses the address and key from [Asking a model](#asking-a-model). `--prices` is optional: dollars per million input and output tokens, one pair of numbers for each model in the same order.
+
+Each run writes a Markdown report and a JSON file with every answer to `examples/scores/`. They hold links and numbers, no texts.
+
+- **The worst mistakes come first**: tickets that touch customer data or need a person, but got another code. A 0 is not such a mistake, because someone else then looks. It is counted beside them.
+- **Accuracy counts only real answers.** How often a decider answered 0, and why, stands next to it.
+- **Every rate has its sample size and a 95% interval.** With two models, the report compares them on the examples both answered and says when there are too few to tell them apart.
+- **Two models also get a row together**: the code both gave, or 0 when they differ.
+- **The baseline** always answers the code people gave most often, apart from 0. A decider has to beat it.
+- Examples that were edited or deleted since they were graded are left out and counted.
+- One extra call per model comes first and is not measured. It loads the model and stops the run if the server cannot be reached.
