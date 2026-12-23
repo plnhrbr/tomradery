@@ -1,3 +1,4 @@
+export { deskQueue, formatWait, waitingSince, waitsOnPerson } from "./desk";
 export * from "./floor";
 
 /** How many of these tickets are neither done nor cancelled. */

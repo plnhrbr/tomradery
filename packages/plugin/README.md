@@ -1,6 +1,9 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. So far this is only the starting point: it counts the project's open issues, as an agent tool and in the status bar.
+The Tomradery software factory, inside Tomrade. So far it:
+
+- counts the project's open issues, as an agent tool and in the status bar
+- lists what waits on a person in the sidebar, longest wait first, with the count and the longest wait in the status bar. A ticket waits when it is Verifying, or is open and labelled `needs-person`. Rows link to their tickets, but Tomrade 0.34 does not follow such links yet.
 
 ## Develop
 

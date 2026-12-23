@@ -21,7 +21,8 @@
   "inject": [
     "items",
     "tools",
-    "contributions"
+    "contributions",
+    "oplog"
   ],
   "optional": [],
   "contributes": {
@@ -29,7 +30,11 @@
       "tomradery_count_open"
     ],
     "statusItems": [
-      "tomradery"
+      "tomradery",
+      "tomradery.desk"
+    ],
+    "sidebarModules": [
+      "tomradery.desk"
     ]
   }
 }
