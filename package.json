@@ -15,6 +15,7 @@
     "check": "pnpm -r run check",
     "grade": "node packages/decider/src/grade.ts",
     "score": "node packages/decider/src/score.ts",
+    "sample": "node tools/sampler/src/sample.ts",
     "review": "node tools/reviewer/local-review.mjs",
     "verify": "pnpm run build && pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run check"
   },
