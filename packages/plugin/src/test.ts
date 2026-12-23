@@ -1,13 +1,55 @@
+import plugin from "./index";
+
 /** Run by `tomrade-plugin test` against a throwaway project; `t.check` records a result. */
 export default async function scenario(t: {
-  createItem(title: string, patch?: Record<string, unknown>): { id: string };
+  projectId: string;
+  createItem(title: string, patch?: Record<string, unknown>): { id: string; key: string };
+  items(): unknown[];
   tool(name: string, args?: unknown): Promise<unknown>;
   statusItems(): Promise<{ id: string; text: string }[]>;
   check(name: string, ok: boolean, detail?: string): void;
 }) {
-  t.createItem("Write the README");
+  const ticket = t.createItem("Write the README", { status: "doing" });
   const open = await t.tool("tomradery_count_open");
   t.check("counts open issues", typeof open === "number" && open > 0, String(open));
   const status = await t.statusItems();
   t.check("shows the count in the status bar", status.some((s) => s.id === "tomradery"));
+
+  const fresh = await t.tool("tomradery_workers");
+  t.check("starts without workers", JSON.stringify(fresh) === "[]", JSON.stringify(fresh));
+
+  // The sandbox sends no hooks, so a second copy of the plugin gets a context that lets us send them.
+  let handle: (call: unknown) => unknown = () => "never registered";
+  let list: (args: unknown, inv: unknown) => unknown = () => null;
+  await plugin.apply(
+    {
+      agent: { cliHook: async (spec: { handle: typeof handle }) => void (handle = spec.handle) },
+      tools: { register: async (tool: { name: string; execute: typeof list }) => void (tool.name === "tomradery_workers" && (list = tool.execute)) },
+      contributions: { statusItem: async () => {} },
+      items: { list: async () => t.items() }
+    } as never,
+    undefined as never
+  );
+  const secret = "zelda-quux";
+  const hook = (event: string, sessionId: string, projectId = t.projectId) =>
+    handle({
+      event,
+      agent: "claude-code",
+      answerable: true,
+      projectId,
+      sessionId,
+      ticket: ticket.key,
+      cwd: `/Users/${secret}`,
+      tool: { name: secret, input: { command: secret }, output: secret },
+      text: secret,
+      raw: { prompt: secret }
+    });
+  const answers = [hook("pre-tool", `${secret}-1`), hook("stop", `${secret}-2`), hook("prompt", `${secret}-3`, "another project")];
+  t.check("never answers a hook", answers.every((a) => a === undefined));
+
+  const workers = (await list({}, { projectId: t.projectId })) as Record<string, unknown>[];
+  const seen = JSON.stringify(workers);
+  t.check("lists this project's sessions at their ticket's station", workers.length === 2 && workers.every((w) => w.item === ticket.key && w.station === "build"), seen);
+  t.check("a stopped session waits", workers.map((w) => w.state).join() === "working,waiting", seen);
+  t.check("nothing of the session itself shows", !seen.includes(secret) && workers.map((w) => w.id).join() === "s-1,s-2", seen);
 }

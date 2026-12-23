@@ -21,15 +21,25 @@
   "inject": [
     "items",
     "tools",
-    "contributions"
+    "contributions",
+    "agent"
   ],
   "optional": [],
   "contributes": {
     "tools": [
-      "tomradery_count_open"
+      "tomradery_count_open",
+      "tomradery_workers"
     ],
     "statusItems": [
       "tomradery"
+    ],
+    "agentHooks": [
+      "post-tool",
+      "pre-tool",
+      "prompt",
+      "session-end",
+      "session-start",
+      "stop"
     ]
   }
 }

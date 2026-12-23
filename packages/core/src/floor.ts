@@ -108,7 +108,7 @@ const STATION_OF = new Map<string, FloorItem["station"]>([
   ["done", "ship"]
 ]);
 
-const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
+export const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 const isOpen = (t: FloorTicket) => t.status !== "done" && t.status !== "cancelled";
 // Code-unit order, not localeCompare: the same on every machine.
 const by =
@@ -116,23 +116,28 @@ const by =
   (a: T, b: T) =>
     sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0;
 
+/** Where a ticket stands at `now`; undefined when it is not on the floor. */
+export function stationOf(t: FloorTicket, now: number): FloorItem["station"] | undefined {
+  const station = STATION_OF.get(t.status);
+  // Compared as written, in whole seconds, so the snapshot's own times agree with what it holds.
+  const left = station === "ship" && iso(t.since ?? t.updatedAt) <= iso(now - DAY);
+  return t.kind === "epic" || left ? undefined : station;
+}
+
 /** Turns a project's tickets into a version 1 floor snapshot. Throws when a key or id does not look like one. */
 export function buildFloor(input: FloorInput): FloorSnapshot {
   const { project, tickets, now, desk = null } = input;
   const open = new Set(tickets.filter(isOpen).map((t) => t.id));
-  // Compared as written, in whole seconds, so the snapshot's own times agree with what it holds.
-  const dayAgo = iso(now - DAY);
   const workers = [...(input.workers ?? [])].sort(by((w) => w.id));
 
   const items: FloorItem[] = [];
   for (const t of tickets) {
-    const station = STATION_OF.get(t.status);
-    const since = iso(t.since ?? t.updatedAt);
-    if (!station || t.kind === "epic" || (station === "ship" && since <= dayAgo)) continue;
+    const station = stationOf(t, now);
+    if (!station) continue;
     items.push({
       key: t.key,
       station,
-      since,
+      since: iso(t.since ?? t.updatedAt),
       blocked: isOpen(t) && t.blockedBy.some((id) => open.has(id)),
       needsPerson: t.needsPerson ?? false,
       worker: workers.find((w) => w.item === t.key && w.state !== "gone")?.id ?? null
