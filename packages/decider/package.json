@@ -4,6 +4,9 @@
   "type": "module",
   "license": "Apache-2.0",
   "exports": "./src/index.ts",
+  "bin": {
+    "tomradery-decide": "./src/cli.ts"
+  },
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run"
