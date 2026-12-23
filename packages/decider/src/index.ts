@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export { type Decision, decide, type Reason } from "./decide.ts";
+
 /** Code 0 has this name in every list. */
 export const PASS_IT_UP = "not mine: pass it up";
 

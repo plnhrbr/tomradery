@@ -11,6 +11,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0)
+      '@tomradery/decider':
+        specifier: workspace:*
+        version: link:packages/decider
       eslint:
         specifier: ^10.17.0
         version: 10.17.0

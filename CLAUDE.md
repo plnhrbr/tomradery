@@ -40,7 +40,7 @@ The build rewrites `inject`, `optional` and `contributes` in `packages/plugin/to
 
 - `packages/core`: pure types and logic. The plugin bundles it from source, so it has no build step.
 - `packages/plugin`: the one Tomrade plugin, id `plnhrbr/tomradery`. Every id it registers starts with `tomradery`.
-- `packages/decider`: the one-byte decider library. Holds the published code lists in `codes/` and their validator; no CLI yet.
+- `packages/decider`: the one-byte decider library. Holds the published code lists in `codes/` and their validator, `decide()` and the `tomradery-decide` command.
 - `tools/reviewer`: the Ergo review behind `pnpm review`, ported from Kubetorio.
 - `docs/decisions`: copies of the decisions recorded in Tomrade.
 
