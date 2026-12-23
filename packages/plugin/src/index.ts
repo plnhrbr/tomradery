@@ -1,4 +1,4 @@
-import { countOpen, hearSession, sessionState, sessionWorker, type Session } from "@tomradery/core";
+import { countOpen, FORGET_AFTER, hearSession, sessionWorker, type Session } from "@tomradery/core";
 import { z } from "zod";
 import { definePlugin, defineTool, requireProjectId } from "@tomradex/plugin-sdk";
 
@@ -17,7 +17,7 @@ export default definePlugin({
       // Only listens: it returns nothing, and takes nothing from the call but these fields.
       handle: ({ event, agent, projectId, sessionId, ticket }) => {
         const now = Date.now();
-        for (const [key, w] of workers) if (!sessionState(w.session, now)) workers.delete(key);
+        for (const [key, w] of workers) if (now - w.session.heardAt >= FORGET_AFTER) workers.delete(key);
         const known = workers.get(sessionId);
         const session = hearSession(known?.session, { event, engine: agent, ticket }, now);
         if (session) workers.set(sessionId, { id: known?.id ?? `s-${++seen}`, projectId, session });
@@ -33,11 +33,11 @@ export default definePlugin({
         input: z.object({ projectId: z.string().optional() }),
         execute: async ({ projectId }, inv) => {
           const pid = requireProjectId("tomradery_workers", projectId, inv);
-          const status = new Map((await ctx.items.list({ projectId: pid })).map((i) => [i.key, i.status]));
+          const tickets = new Map((await ctx.items.list({ projectId: pid })).map((i) => [i.key, i]));
           const now = Date.now();
           return [...workers.values()]
             .filter((w) => w.projectId === pid)
-            .map((w) => sessionWorker(w.id, w.session, status.get(w.session.ticket ?? ""), now))
+            .map((w) => sessionWorker(w.id, w.session, tickets.get(w.session.ticket ?? ""), now))
             .filter((w) => w !== null);
         }
       })

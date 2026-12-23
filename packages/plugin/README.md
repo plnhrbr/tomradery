@@ -13,7 +13,7 @@ The plugin listens to the hooks of coding agents and lists their sessions as wor
 | `stuck` | it was working and gave no sign of life for 15 minutes |
 | `gone` | it ended in the last 5 minutes; after that it leaves the list |
 
-It keeps the agent's name, the ticket's key, the state and its times. Worker ids are plain counters (`s-1`). Folders, prompts, tool names, inputs and outputs are neither kept nor logged. The list lives in memory, so it is empty after Tomrade restarts, and a session comes back with its next hook.
+It keeps the agent's name, the ticket's key, the state and its times, plus Tomrade's own ids for the project and session, which it never shows. Worker ids are plain counters (`s-1`). Folders, prompts, tool names, inputs and outputs are neither kept nor logged. The list lives in memory, so it is empty after Tomrade restarts, and a session comes back with its next hook.
 
 Know its limits:
 

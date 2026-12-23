@@ -31,6 +31,9 @@ test.each<[string, [number, SessionEvent][], number, string | null, number?]>([
   ["a second end does not keep it longer", [[0, "prompt"], [3, "session-end"], [6, "session-end"]], 8, null],
   ["a late stop does not bring it back", [[0, "prompt"], [3, "session-end"], [4, "stop"]], 5, "gone", 3],
   ["a late tool result does not bring it back", [[0, "prompt"], [3, "session-end"], [4, "post-tool"]], 5, "gone", 3],
+  ["nor does one that comes after it left", [[0, "prompt"], [3, "session-end"], [9, "stop"]], 9, null],
+  ["a stuck session that starts again waits", [[0, "prompt"], [20, "session-start"]], 21, "waiting", 20],
+  ["a session resumed after it left comes back", [[0, "prompt"], [3, "session-end"], [60, "prompt"]], 61, "working", 60],
   ["a resumed session comes back", [[0, "prompt"], [3, "session-end"], [4, "session-start"]], 5, "waiting", 4],
   ["a session that goes on elsewhere comes back", [[0, "prompt"], [3, "session-end"], [4, "pre-tool"]], 5, "working", 4],
   ["the end of an unknown session shows nothing", [[0, "session-end"]], 1, null],
@@ -43,15 +46,17 @@ test.each<[string, [number, SessionEvent][], number, string | null, number?]>([
 });
 
 test.each([
-  ["backlog", "intake", "RAD-1"],
-  ["todo", "ready", "RAD-1"],
-  ["doing", "build", "RAD-1"],
-  ["verifying", "review", "RAD-1"],
-  ["done", "ship", "RAD-1"],
-  ["cancelled", "intake", null],
-  [undefined, "intake", null]
-])("a worker whose ticket is %s stands at %s", (status, station, item) => {
-  expect(sessionWorker("s-1", play([[0, "prompt"]])!, status, start)).toEqual({
+  ["backlog", {}, "intake", "RAD-1"],
+  ["todo", {}, "ready", "RAD-1"],
+  ["doing", {}, "build", "RAD-1"],
+  ["verifying", {}, "review", "RAD-1"],
+  ["done", {}, "ship", "RAD-1"],
+  ["done", { updatedAt: start - DAY }, "intake", null],
+  ["doing", { kind: "epic" }, "intake", null],
+  ["cancelled", {}, "intake", null]
+])("a worker whose ticket is %s %o stands at %s", (status, rest, station, item) => {
+  const ticket = { id: "id-1", key: "RAD-1", kind: "ticket", status, updatedAt: start, blockedBy: [], ...rest };
+  expect(sessionWorker("s-1", play([[0, "prompt"]])!, ticket, start)).toEqual({
     id: "s-1",
     station,
     engine: "pi",
