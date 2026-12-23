@@ -12,7 +12,7 @@ Settled in [decision 0001](docs/decisions/0001-tomradery-stack-typescript-plugin
 - **Validation:** zod 4.
 - **UI and routing:** plain TypeScript drawing SVG. No UI framework, no router.
 - **State:** Tomrade's backlog is the source of truth. The plugin keeps only derived state and its own tables through `ctx.db`.
-- **Tests:** vitest for `packages/core` and `tools/reviewer`; `tomrade-plugin test` runs the plugin in a sandbox.
+- **Tests:** vitest for `packages/core`, `packages/decider` and `tools/reviewer`; `tomrade-plugin test` runs the plugin in a sandbox.
 - **Lint:** `tsc` and ESLint with typescript-eslint.
 - **CI:** GitHub Actions runs `pnpm verify` on every pull request and push to main, read-only and without secrets.
 - **Deployment:** a `.tomrade-plugin` package loaded from a folder or file. No server.
@@ -40,7 +40,7 @@ The build rewrites `inject`, `optional` and `contributes` in `packages/plugin/to
 
 - `packages/core`: pure types and logic. The plugin bundles it from source, so it has no build step.
 - `packages/plugin`: the one Tomrade plugin, id `plnhrbr/tomradery`. Every id it registers starts with `tomradery`.
-- `packages/decider`: the one-byte decider library and CLI. Not created yet.
+- `packages/decider`: the one-byte decider library. Holds the published code lists in `codes/` and their validator; no CLI yet.
 - `tools/reviewer`: the Ergo review behind `pnpm review`, ported from Kubetorio.
 - `docs/decisions`: copies of the decisions recorded in Tomrade.
 
