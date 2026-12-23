@@ -1,6 +1,6 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, lists what waits on a person, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, counts how many tickets moved between stations, and can write the floor to a file for other windows.
+The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, lists what waits on a person and counts the day's decisions, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, counts how many tickets moved between stations, and can write the floor to a file for other windows.
 
 ## Floor
 
@@ -17,6 +17,15 @@ It knows only the view's tickets: when the view filters out an open blocker, the
 The sidebar lists what waits on a person, longest wait first; the status bar shows how many, and the longest wait. A ticket waits when it is Verifying, or is open and labelled `needs-person`. Editing it does not restart its wait.
 
 Each row links to its ticket, but Tomrade 0.34 does not follow such links yet.
+
+Its first row counts today's decisions against a daily budget, 8 unless you change it in Settings → Tomradery decision desk. The same card holds the hours the desk is open; nothing acts on the hours yet.
+
+A decision is one change by a person that takes a ticket out of Verifying or removes `needs-person`. The count is worked out from Tomrade's history each time, so it survives a restart. It starts again at midnight in this computer's time zone.
+
+- **An undone decision does not count**, whether you use Tomrade's undo or put the ticket back by hand.
+- **Only changes Tomrade records as a person's count.** When a merged pull request moves its ticket to Done, Tomrade's git sync writes that change, so it does not count. Neither does a delivery an agent accepts on your word.
+- **Each project counts its own decisions**, against the same budget. Epics and deleted tickets do not count.
+- **It measures the load, not the person.** Tomrade's history says only that a person made a change, never who. The plugin stores and sends nothing; the floor file, when you switch it on, holds the two numbers.
 
 ## Live workers
 

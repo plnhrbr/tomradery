@@ -11,7 +11,7 @@ interface Sandbox {
   tool(name: string, args?: unknown): Promise<unknown>;
   updateItem(id: string, patch: Record<string, unknown>): unknown;
   statusItems(): Promise<{ id: string; text: string }[]>;
-  sidebarModules(): Promise<{ id: string; rows?: { label: string; href?: string }[] }[]>;
+  sidebarModules(): Promise<{ id: string; rows?: { label: string; count?: number | string; href?: string }[] }[]>;
   check(name: string, ok: boolean, detail?: string): void;
 }
 
@@ -53,10 +53,16 @@ export default async function scenario(t: Sandbox) {
         // It moved from Ready to Build an hour ago.
         all: async () => ["todo", "doing"].map((status) => ({ item: ticket.id, at: hourAgo, version: null, status }))
       },
-      oplog: { history: async () => [{ at: hourAgo, after: { status: "verifying" } }] },
+      // One ticket is in Verifying since an hour ago; every ticket also left it by a person's hand just now, as far as this says.
+      oplog: {
+        history: async () => [
+          { op: "update", by: "human", at: Date.now(), before: { status: "verifying" }, after: { status: "verifying" }, patch: { status: "doing" } },
+          { at: hourAgo, after: { status: "verifying" } }
+        ]
+      },
       dataDir: path.join(scratch, "copy"),
       projects: { list: async () => [{ id: t.projectId, name: "Radery", keyPrefix: "RAD", archived: false }] },
-      settings: { register: async () => {}, get: async () => ({ [t.projectId]: true }) },
+      settings: { register: async () => {}, get: async () => ({ [t.projectId]: true, dailyBudget: 5 }) },
       on: () => {},
       effect: () => {},
       interval: (fn: () => unknown, ms: number) => void (ms === 1000 && (tick = fn))
@@ -99,6 +105,11 @@ export default async function scenario(t: Sandbox) {
     JSON.stringify(snapshot.desk)
   );
 
+  t.check(
+    "it holds today's decisions and the budget",
+    snapshot.desk?.decidedToday === t.items().length && snapshot.desk.budget === 5,
+    JSON.stringify(snapshot.desk)
+  );
   t.check("it counts the moves", JSON.stringify(snapshot.flows) === '[{"from":"ready","to":"build","moved24h":1}]', JSON.stringify(snapshot.flows));
   const since = snapshot.items.find((i) => i.key === ticket.key)?.since;
   t.check("it says since when a ticket is at its station", Date.parse(since ?? "") === Math.floor(hourAgo / 1000) * 1000, since);
@@ -114,12 +125,19 @@ export default async function scenario(t: Sandbox) {
 
   // The desk starts empty: nothing is left in Verifying.
   for (const { id } of [ticket, ...asks]) t.updateItem(id, { status: "done" });
-  const desk = async () => ({
-    status: (await t.statusItems()).find((s) => s.id === "tomradery.desk")?.text,
-    rows: (await t.sidebarModules()).find((m) => m.id === "tomradery.desk")?.rows ?? []
-  });
+  const desk = async () => {
+    const [today, ...rows] = (await t.sidebarModules()).find((m) => m.id === "tomradery.desk")?.rows ?? [];
+    return { status: (await t.statusItems()).find((s) => s.id === "tomradery.desk")?.text, today: today.count, rows };
+  };
   const empty = await desk();
   t.check("an empty desk is one friendly line", !empty.status && empty.rows.length === 1 && !empty.rows[0].href, JSON.stringify(empty));
+
+  const hours = (await t.tool("get_settings", { section: "tomradery.desk" })) as { value: unknown };
+  t.check(
+    "settings hold the budget and the desk's hours",
+    JSON.stringify(hours.value) === '{"dailyBudget":8,"opens":"09:00","closes":"17:00"}',
+    JSON.stringify(hours)
+  );
 
   const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
   const first = t.createItem("Accept the design", { status: "verifying" });
@@ -137,7 +155,13 @@ export default async function scenario(t: Sandbox) {
   t.check("a row links to its ticket", full.rows.every((r) => r.href?.startsWith(`tomrade://item/${t.projectId}/`)));
   t.updateItem(first.id, { status: "done" });
   t.updateItem(second.id, { labels: [] });
-  t.check("a decided ticket leaves the desk", !(await desk()).status);
+  const decided = await desk();
+  t.check("a decided ticket leaves the desk", !decided.status);
+  // Before these two: the README ticket, whose first move out of Verifying was put back, and one of the first two asks.
+  t.check("today's decisions show against the budget", full.today === "2 of 8" && decided.today === "4 of 8", `${full.today}, ${decided.today}`);
+  t.updateItem(first.id, { status: "verifying" });
+  t.check("putting a ticket back takes its decision back", (await desk()).today === "3 of 8", String((await desk()).today));
+  t.updateItem(first.id, { status: "done" });
 
   await floorFile(t, path.join(scratch, "writer"), path.basename(shown));
 }

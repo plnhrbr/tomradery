@@ -21,19 +21,29 @@ export interface HistoryEntry {
   patch: Record<string, unknown> | null;
 }
 
+const versionOf = (entry: HistoryEntry) => (entry.after as { version?: number } | null)?.version ?? null;
+
+/** The writes in one ticket's history that were not undone, newest first as they came. `version` is the ticket's own, if known. */
+export function* standing<T extends HistoryEntry>(history: readonly T[], version = Infinity): Generator<T> {
+  let newer = version + 1;
+  for (const entry of history) {
+    if (entry.op !== "create" && entry.op !== "update") continue;
+    const its = versionOf(entry);
+    if (its !== null) {
+      // Undoing an older change sets the ticket back and leaves the later ones in the history, their versions used again.
+      if (its >= newer) continue;
+      newer = its;
+    }
+    yield entry;
+  }
+}
+
 /** The status changes in one ticket's history, which comes newest first. They go out oldest first. */
 export function statusChanges(history: readonly HistoryEntry[]): StatusChange[] {
   const changes: StatusChange[] = [];
-  let newer = Infinity;
-  for (const { entityId, op, at, after, patch } of history) {
-    if (op !== "create" && op !== "update") continue;
-    const version = (after as { version?: number } | null)?.version ?? null;
-    if (version !== null) {
-      // Undoing an older change sets the ticket back and leaves the later ones in the history, their versions used again.
-      if (version >= newer) continue;
-      newer = version;
-    }
-    if (typeof patch?.status === "string") changes.push({ item: entityId, at, version, status: patch.status });
+  for (const entry of standing(history)) {
+    const { entityId, at, patch } = entry;
+    if (typeof patch?.status === "string") changes.push({ item: entityId, at, version: versionOf(entry), status: patch.status });
   }
   return changes.reverse();
 }
