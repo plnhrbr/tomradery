@@ -1,6 +1,6 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, lists what waits on a person, counts the project's open issues, as an agent tool and in the status bar, and keeps a live list of the agent sessions at work.
+The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, lists what waits on a person, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, and counts how many tickets moved between stations.
 
 ## Floor
 
@@ -38,6 +38,16 @@ Know its limits:
 - **Quiet is not always stuck.** One tool that runs for more than 15 minutes looks stuck until it returns.
 - **A permission prompt has no hook here.** A session waiting for you to allow a tool looks `working`, then `stuck`.
 - **A crash has no hook either.** Such a session stays `stuck` or `waiting` until it has been silent for a day, then it is dropped.
+
+## Moves between stations
+
+The plugin counts how many tickets moved from one station to another in the last 24 hours, in the shape of the floor snapshot's `flows`, and works out when each ticket reached its station. Agents read the count with the tool `tomradery_flows`; nothing draws it yet.
+
+It reads status changes from Tomrade's history: at start for every ticket written to since the last one it knows, then after each write. They are kept in the table `plugin_tomradery_moves`, on this machine only: ids, times, versions and statuses, no titles or names. Rows older than 24 hours are pruned, except each ticket's last one, which says since when it waits.
+
+- **Undone changes do not count**, and a change you redo counts again.
+- **Epics, deleted tickets, and moves to or from Cancelled do not count.**
+- **Changes synced from another machine** may show only after the ticket's next write here, or when the project is next opened.
 
 ## Develop
 

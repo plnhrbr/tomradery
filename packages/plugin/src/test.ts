@@ -17,31 +17,6 @@ export default async function scenario(t: {
   const status = await t.statusItems();
   t.check("shows the count in the status bar", status.some((s) => s.id === "tomradery"));
 
-  const desk = async () => ({
-    status: (await t.statusItems()).find((s) => s.id === "tomradery.desk")?.text,
-    rows: (await t.sidebarModules()).find((m) => m.id === "tomradery.desk")?.rows ?? []
-  });
-  const empty = await desk();
-  t.check("an empty desk is one friendly line", !empty.status && empty.rows.length === 1 && !empty.rows[0].href, JSON.stringify(empty));
-
-  const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
-  const first = t.createItem("Accept the design", { status: "verifying" });
-  await pause();
-  const second = t.createItem("Pick a name", { labels: ["needs-person"] });
-  await pause();
-  t.updateItem(first.id, { title: "Accept the new design" });
-  const full = await desk();
-  t.check("the status bar counts what waits", full.status === "2 waiting · 0m", full.status);
-  t.check(
-    "the longest wait is first, and an edit does not restart it",
-    full.rows.length === 2 && full.rows[0].label.endsWith("Accept the new design") && full.rows[1].label.endsWith("Pick a name"),
-    JSON.stringify(full.rows)
-  );
-  t.check("a row links to its ticket", full.rows.every((r) => r.href?.startsWith(`tomrade://item/${t.projectId}/`)));
-  t.updateItem(first.id, { status: "done" });
-  t.updateItem(second.id, { labels: [] });
-  t.check("a decided ticket leaves the desk", !(await desk()).status);
-
   const fresh = await t.tool("tomradery_workers");
   t.check("starts without workers", JSON.stringify(fresh) === "[]", JSON.stringify(fresh));
 
@@ -53,8 +28,11 @@ export default async function scenario(t: {
       agent: { cliHook: async (spec: { handle: typeof handle }) => void (handle = spec.handle) },
       tools: { register: async (tool: { name: string; execute: typeof list }) => void (tool.name === "tomradery_workers" && (list = tool.execute)) },
       contributions: { statusItem: async () => {}, sidebarModule: async () => {}, layout: async () => {} },
-      interval: () => {},
-      items: { list: async () => t.items() }
+      items: { list: async () => t.items() },
+      db: { migrate: async () => {} },
+      projects: { list: async () => [] },
+      on: () => {},
+      interval: () => {}
     } as never,
     undefined as never
   );
@@ -80,4 +58,40 @@ export default async function scenario(t: {
   t.check("lists this project's sessions at their ticket's station", workers.length === 2 && workers.every((w) => w.item === ticket.key && w.station === "build"), seen);
   t.check("a stopped session waits", workers.map((w) => w.state).join() === "working,waiting", seen);
   t.check("nothing of the session itself shows", !seen.includes(secret) && workers.map((w) => w.id).join() === "s-1,s-2", seen);
+
+  const flows = async () => JSON.stringify(await t.tool("tomradery_flows"));
+  t.check("starts without moves", (await flows()) === "[]", await flows());
+  t.updateItem(ticket.id, { title: "Write a better README" });
+  t.updateItem(ticket.id, { status: "verifying" });
+  t.updateItem(ticket.id, { status: "doing" });
+  t.updateItem(ticket.id, { status: "verifying" });
+  const moved = await flows();
+  t.check("counts the moves it hears of", moved === '[{"from":"build","to":"review","moved24h":2},{"from":"review","to":"build","moved24h":1}]', moved);
+
+  // The desk starts empty: nothing is left in Verifying.
+  t.updateItem(ticket.id, { status: "done" });
+  const desk = async () => ({
+    status: (await t.statusItems()).find((s) => s.id === "tomradery.desk")?.text,
+    rows: (await t.sidebarModules()).find((m) => m.id === "tomradery.desk")?.rows ?? []
+  });
+  const empty = await desk();
+  t.check("an empty desk is one friendly line", !empty.status && empty.rows.length === 1 && !empty.rows[0].href, JSON.stringify(empty));
+
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const first = t.createItem("Accept the design", { status: "verifying" });
+  await pause();
+  const second = t.createItem("Pick a name", { labels: ["needs-person"] });
+  await pause();
+  t.updateItem(first.id, { title: "Accept the new design" });
+  const full = await desk();
+  t.check("the status bar counts what waits", full.status === "2 waiting · 0m", full.status);
+  t.check(
+    "the longest wait is first, and an edit does not restart it",
+    full.rows.length === 2 && full.rows[0].label.endsWith("Accept the new design") && full.rows[1].label.endsWith("Pick a name"),
+    JSON.stringify(full.rows)
+  );
+  t.check("a row links to its ticket", full.rows.every((r) => r.href?.startsWith(`tomrade://item/${t.projectId}/`)));
+  t.updateItem(first.id, { status: "done" });
+  t.updateItem(second.id, { labels: [] });
+  t.check("a decided ticket leaves the desk", !(await desk()).status);
 }

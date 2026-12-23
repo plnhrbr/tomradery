@@ -11,13 +11,14 @@ import {
 } from "@tomradery/core";
 import { z } from "zod";
 import { definePlugin, defineTool, requireProjectId, type Item } from "@tomradex/plugin-sdk";
+import { trackMoves } from "./moves";
 
 /**
  * Tomradery. Every call to ctx returns a Promise; every id you register starts
  * with "tomradery" — the namespace Tomrade gives this plugin.
  */
 export default definePlugin({
-  inject: ["items", "tools", "contributions", "agent", "oplog"],
+  inject: ["items", "tools", "contributions", "agent", "db", "oplog", "projects"],
   async apply(ctx) {
     // The live workers, by Tomrade's session id, which stays in here. Memory only: a restart starts empty.
     const workers = new Map<string, { id: string; projectId: string; session: Session }>();
@@ -62,6 +63,17 @@ export default definePlugin({
         execute: async ({ projectId }, inv) => {
           return countOpen(await ctx.items.list({ projectId: requireProjectId("tomradery_count_open", projectId, inv) }));
         }
+      })
+    );
+
+    const moves = await trackMoves(ctx);
+    await ctx.tools.register(
+      defineTool({
+        name: "tomradery_flows",
+        title: "Count moves between stations",
+        description: "How many tickets moved from one station to another in the last 24 hours, per pair of stations. Undone changes do not count.",
+        input: z.object({ projectId: z.string().optional() }),
+        execute: async ({ projectId }, inv) => (await moves(requireProjectId("tomradery_flows", projectId, inv))).flows
       })
     );
 

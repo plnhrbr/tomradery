@@ -31,6 +31,7 @@ Run from the repository root, after `pnpm install`.
 | `pnpm test` | vitest, then the plugin scenario in `packages/plugin/src/test.ts` |
 | `pnpm check` | What Tomrade reports to someone installing the plugin |
 | `pnpm grade` | A person grades the public examples in the terminal; `--second` for a second grader. An AI never runs it to grade |
+| `pnpm score --models <a,b>` | Measures one or two deciders against the grades and writes a report to `examples/scores/`. Calls the models, so it is not part of `verify` |
 | `pnpm review` | Ergo's review of the current change against `main`; `--base <ref>` picks another base. Calls a model, so it is not part of `verify` |
 
 To try it in Tomrade, run `pnpm run dev` in `packages/plugin` and load that folder under Settings → Plugins → Load folder.
@@ -41,7 +42,7 @@ The build rewrites `inject`, `optional` and `contributes` in `packages/plugin/to
 
 - `packages/core`: pure types and logic. The plugin bundles it from source, so it has no build step.
 - `packages/plugin`: the one Tomrade plugin, id `plnhrbr/tomradery`. Every id it registers starts with `tomradery`.
-- `packages/decider`: the one-byte decider library. Holds the published code lists in `codes/` and their validator, `decide()`, the `tomradery-decide` command and the grading tool behind `pnpm grade`.
+- `packages/decider`: the one-byte decider library. Holds the published code lists in `codes/` and their validator, `decide()`, the `tomradery-decide` command and the tools behind `pnpm grade` and `pnpm score`.
 - `examples`: the public example set and the grades people gave it. Links only, never copied text.
 - `tools/reviewer`: the Ergo review behind `pnpm review`, ported from Kubetorio.
 - `docs/decisions`: copies of the decisions recorded in Tomrade.

@@ -103,7 +103,7 @@ export interface FloorInput {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const STATION_OF = new Map<string, FloorItem["station"]>([
+export const STATION_OF = new Map<string, FloorItem["station"]>([
   ["backlog", "intake"],
   ["todo", "ready"],
   ["doing", "build"],
@@ -118,11 +118,13 @@ const by =
   (a: T, b: T) =>
     sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0;
 
+/** Whether a time is 24 hours old at `now`: compared as written, in whole seconds, so the snapshot's own times agree with what it holds. */
+export const dayOld = (at: number, now: number) => iso(at) <= iso(now - DAY);
+
 /** Where a ticket stands at `now`; undefined when it is not on the floor. */
 export function stationOf(t: FloorTicket, now: number): FloorItem["station"] | undefined {
   const station = STATION_OF.get(t.status);
-  // Compared as written, in whole seconds, so the snapshot's own times agree with what it holds.
-  const left = station === "ship" && iso(t.since ?? t.updatedAt) <= iso(now - DAY);
+  const left = station === "ship" && dayOld(t.since ?? t.updatedAt, now);
   return t.kind === "epic" || left ? undefined : station;
 }
 
