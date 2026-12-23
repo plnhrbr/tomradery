@@ -3,6 +3,7 @@ import path from "node:path";
 import { floorSnapshotSchema, type FloorInput } from "@tomradery/core";
 import { writeFloorFiles } from "./floor-file";
 import plugin from "./index";
+import type { WindowState } from "./window";
 
 interface Sandbox {
   projectId: string;
@@ -12,6 +13,8 @@ interface Sandbox {
   updateItem(id: string, patch: Record<string, unknown>): unknown;
   statusItems(): Promise<{ id: string; text: string }[]>;
   sidebarModules(): Promise<{ id: string; rows?: { label: string; count?: number | string; href?: string }[] }[]>;
+  command(id: string): Promise<unknown>;
+  surfaces: { opened(): { id: string; kind: string; state: WindowState; closed: boolean }[] };
   check(name: string, ok: boolean, detail?: string): void;
 }
 
@@ -39,13 +42,28 @@ export default async function scenario(t: Sandbox) {
   // The sandbox sends no hooks, so a second copy of the plugin gets a context that lets us send them.
   let handle: (call: unknown) => unknown = () => "never registered";
   let list: (args: unknown, inv: unknown) => unknown = () => null;
-  let tick: () => unknown = () => {};
+  let tick: (() => unknown) | undefined;
+  let openWindow: (scope: unknown) => unknown = () => null;
+  let closeWindow = () => {};
+  const sent: WindowState[] = [];
   const hourAgo = Date.now() - 60 * 60 * 1000;
   await plugin.apply(
     {
       agent: { cliHook: async (spec: { handle: typeof handle }) => void (handle = spec.handle) },
       tools: { register: async (tool: { name: string; execute: typeof list }) => void (tool.name === "tomradery_workers" && (list = tool.execute)) },
-      contributions: { statusItem: async () => {}, sidebarModule: async () => {}, layout: async () => {} },
+      contributions: {
+        statusItem: async () => {},
+        sidebarModule: async () => {},
+        layout: async () => {},
+        command: async (def: { run: typeof openWindow }) => void (openWindow = def.run)
+      },
+      surfaces: {
+        open: async (spec: { initialState: WindowState; onClose(): void }) => {
+          sent.push(spec.initialState);
+          closeWindow = spec.onClose;
+          return { setState: async (state: WindowState) => void sent.push(state) };
+        }
+      },
       items: { list: async () => t.items() },
       db: {
         migrate: async () => {},
@@ -65,7 +83,11 @@ export default async function scenario(t: Sandbox) {
       settings: { register: async () => {}, get: async () => ({ [t.projectId]: true, dailyBudget: 5 }) },
       on: () => {},
       effect: () => {},
-      interval: (fn: () => unknown, ms: number) => void (ms === 1000 && (tick = fn))
+      // The floor file's, until the window opens; then the window's.
+      interval: (fn: () => unknown, ms: number) => {
+        if (ms === 1000) tick = fn;
+        return () => void (tick = undefined);
+      }
     } as never,
     undefined as never
   );
@@ -93,7 +115,7 @@ export default async function scenario(t: Sandbox) {
   t.check("nothing of the session itself shows", !seen.includes(secret) && workers.map((w) => w.id).join() === "s-1,s-2", seen);
 
   const asks = [t.createItem("Accept the design", { status: "verifying" }), t.createItem("Pick a name", { labels: ["needs-person"] })];
-  await tick();
+  await tick?.();
   const written = readFileSync(path.join(scratch, "copy", "floor", path.basename(shown)), "utf8");
   const snapshot = floorSnapshotSchema.parse(JSON.parse(written));
   t.check("the floor file lists the same workers", JSON.stringify(snapshot.workers) === seen, written);
@@ -114,6 +136,24 @@ export default async function scenario(t: Sandbox) {
   const since = snapshot.items.find((i) => i.key === ticket.key)?.since;
   t.check("it says since when a ticket is at its station", Date.parse(since ?? "") === Math.floor(hourAgo / 1000) * 1000, since);
 
+  await openWindow({ projectId: t.projectId });
+  const states = () => sent.at(-1)!.snapshot.workers.map((w) => w.state).join();
+  t.check("the window opens with the workers", sent.length === 1 && states() === "working,waiting", states());
+  const realNow = Date.now;
+  Date.now = () => realNow() + 60_000;
+  await tick?.();
+  t.check("sends nothing while nothing changes", sent.length === 1, String(sent.length));
+  Date.now = () => realNow() + 16 * 60_000;
+  await tick?.();
+  t.check("tells of a worker that went stuck", sent.length === 2 && states() === "stuck,waiting", states());
+  hook("session-end", `${secret}-1`);
+  await tick?.();
+  t.check("and of one that is gone", sent.length === 3 && states() === "gone,waiting", states());
+  Date.now = realNow;
+  t.check("nothing of a session reaches the window", !JSON.stringify(sent).includes(secret));
+  closeWindow();
+  t.check("closing the window stops its updates", tick === undefined);
+
   const flows = async () => JSON.stringify(await t.tool("tomradery_flows"));
   t.check("starts without moves", (await flows()) === "[]", await flows());
   t.updateItem(ticket.id, { title: "Write a better README" });
@@ -122,6 +162,15 @@ export default async function scenario(t: Sandbox) {
   t.updateItem(ticket.id, { status: "verifying" });
   const moved = await flows();
   t.check("counts the moves it hears of", moved === '[{"from":"build","to":"review","moved24h":2},{"from":"review","to":"build","moved24h":1}]', moved);
+
+  await Promise.all([t.command("tomradery.window"), t.command("tomradery.window")]);
+  const windows = () => t.surfaces.opened().filter((s) => !s.closed);
+  const stationInWindow = () => windows()[0].state.snapshot.items.find((i) => i.key === ticket.key)?.station;
+  t.check("opened twice, there is one floor window", windows().length === 1 && windows()[0].kind === "window", `${windows().length} open`);
+  t.check("it shows the project's tickets", stationInWindow() === "review" && windows()[0].state.titles[ticket.key] === "Write a better README");
+  t.updateItem(ticket.id, { status: "done" });
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  t.check("a change reaches it within two seconds", stationInWindow() === "ship", stationInWindow());
 
   // The desk starts empty: nothing is left in Verifying.
   for (const { id } of [ticket, ...asks]) t.updateItem(id, { status: "done" });

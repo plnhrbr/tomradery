@@ -1,4 +1,5 @@
 import {
+  buildFloor,
   countDecisions,
   countOpen,
   dayIn,
@@ -13,9 +14,10 @@ import {
   type Session
 } from "@tomradery/core";
 import { z } from "zod";
-import { definePlugin, defineTool, requireProjectId, type Item } from "@tomradex/plugin-sdk";
+import { definePlugin, defineTool, requireProjectId, type Item, type SurfaceHandle } from "@tomradex/plugin-sdk";
 import { writeFloorFiles } from "./floor-file";
 import { trackMoves } from "./moves";
+import type { WindowState } from "./window";
 
 const BUDGET = "tomradery.desk";
 
@@ -24,7 +26,7 @@ const BUDGET = "tomradery.desk";
  * with "tomradery" — the namespace Tomrade gives this plugin.
  */
 export default definePlugin({
-  inject: ["items", "tools", "contributions", "agent", "db", "oplog", "projects", "settings"],
+  inject: ["items", "tools", "contributions", "agent", "db", "oplog", "projects", "settings", "surfaces"],
   async apply(ctx) {
     // The live workers, by Tomrade's session id, which stays in here. Memory only: a restart starts empty.
     const workers = new Map<string, { id: string; projectId: string; session: Session }>();
@@ -147,6 +149,80 @@ export default definePlugin({
     });
 
     await ctx.contributions.layout({ id: "tomradery.floor", title: "Floor", icon: "i-stack", module: "dist/layout.js" });
+
+    const windowState = async (projectId: string): Promise<WindowState> => {
+      // Not `timeWaits`: it reads each waiting ticket's history, and the drawing does not say since when they wait.
+      const { tickets } = await moves(projectId);
+      const snapshot = buildFloor({
+        // Without tickets there is no key to read the prefix from, and the drawing does not show it.
+        project: tickets[0]?.key.split("-")[0] ?? "none",
+        tickets,
+        workers: workersOf(projectId, tickets),
+        now: Date.now()
+      });
+      const titles = new Map(tickets.map((i) => [i.key, i.title]));
+      return { snapshot, titles: Object.fromEntries(snapshot.items.map(({ key }) => [key, titles.get(key)!])) };
+    };
+    // The snapshot's own time moves on every second; that alone is no change.
+    const compared = ({ snapshot, titles }: WindowState) => JSON.stringify([{ ...snapshot, at: null }, titles]);
+
+    let floor: { projectId: string; handle: SurfaceHandle } | undefined;
+    const openFloor = async (projectId: string) => {
+      // The SDK cannot focus a window (RAD-69). Closed and opened again, it comes to the front where it was,
+      // showing the project the command came from.
+      await floor?.handle.close();
+      const initialState = await windowState(projectId);
+      let sent = compared(initialState);
+      let open = true;
+      // ponytail: reads every ticket each second while the window is open; hear writes and hooks instead if that gets slow.
+      const stop = ctx.interval(async () => {
+        const state = await windowState(projectId);
+        const next = compared(state);
+        if (!open || !floor || next === sent) return;
+        // The whole state, not `post`: Tomrade gives it again to a page it had to reload.
+        await floor.handle.setState(state);
+        sent = next;
+      }, 1000);
+      const closed = () => {
+        open = false;
+        floor = undefined;
+        stop();
+      };
+      try {
+        const handle = await ctx.surfaces.open({
+          id: "tomradery.window",
+          title: "Floor",
+          kind: "window",
+          document: "dist/static/window.html",
+          width: 1240,
+          height: 320,
+          minWidth: 480,
+          minHeight: 240,
+          initialState,
+          onClose: closed
+        });
+        if (open) floor = { projectId, handle };
+      } catch (error) {
+        closed();
+        throw error;
+      }
+    };
+    ctx.on("project.closed", async (id) => {
+      if (floor?.projectId === id) await floor.handle.close();
+    });
+
+    // One at a time, so running the command twice in a row cannot open two.
+    let opening = Promise.resolve();
+    await ctx.contributions.command({
+      id: "tomradery.window",
+      title: "Open the floor in a window",
+      run: async ({ projectId }) => {
+        if (!projectId) return { toast: "Open a project first; the floor shows one project." };
+        const turn = opening.then(() => openFloor(projectId));
+        opening = turn.catch(() => {});
+        await turn;
+      }
+    });
 
     /** What waits on a person in a project, longest wait first, timed from each ticket's own history. */
     const desk = async (projectId: string, tickets: Item[]) => deskQueue(await timeWaits(projectId, tickets));
