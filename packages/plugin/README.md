@@ -1,6 +1,6 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, lists what waits on a person, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, counts how many tickets moved between stations, and can write the floor to a file for other windows.
+The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, also in a window with the live agent sessions, lists what waits on a person, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, counts how many tickets moved between stations, and can write the floor to a file for other windows.
 
 ## Floor
 
@@ -12,6 +12,23 @@ It is read-only: click a ticket, or press Enter on it, to open it. Tab moves bet
 
 It knows only the view's tickets: when the view filters out an open blocker, the ticket it blocks does not look blocked.
 
+## Floor window
+
+Run **Open the floor in a window** from the command palette. The window can be resized and moved to a second screen, and Tomrade remembers where it was. It shows the whole project the command was run in, with a small machine under a station for each worker there:
+
+| Machine | Worker |
+|---|---|
+| filled, with a play sign | `working` |
+| outlined, with a pause sign | `waiting` |
+| red, with an exclamation mark | `stuck` |
+| empty, with a dashed outline | `gone` |
+
+Point at a machine, or reach it with Tab and the arrow keys, to see the agent, its ticket and since when. A worker without a ticket on the floor stands at Intake. Queues go by when each ticket reached its station.
+
+While the window is open, the plugin looks for changes every second and sends the floor only when it changed. Closing the window stops that.
+
+There is one floor window at a time. A plugin cannot focus its window yet, so running the command again closes it and opens it in the same place, in front, with the project you ran it from. A window in full screen comes back as an ordinary one. Clicking a ticket here does not open it.
+
 ## Decision desk
 
 The sidebar lists what waits on a person, longest wait first; the status bar shows how many, and the longest wait. A ticket waits when it is Verifying, or is open and labelled `needs-person`. Editing it does not restart its wait.
@@ -20,7 +37,7 @@ Each row links to its ticket, but Tomrade 0.34 does not follow such links yet.
 
 ## Live workers
 
-The plugin listens to the hooks of coding agents and lists their sessions as workers, in the shape of the floor snapshot. Agents read the list with the tool `tomradery_workers`, and the floor file includes it; the Floor layout does not draw it yet.
+The plugin listens to the hooks of coding agents and lists their sessions as workers, in the shape of the floor snapshot. Agents read the list with the tool `tomradery_workers`, the floor window draws it, and the floor file includes it; the Floor layout does not draw it yet.
 
 | State | When |
 |---|---|
