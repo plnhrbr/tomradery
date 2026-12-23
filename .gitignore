@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.tomrade-plugin
 examples/.cache/
+.samples/

@@ -12,7 +12,7 @@ Settled in [decision 0001](docs/decisions/0001-tomradery-stack-typescript-plugin
 - **Validation:** zod 4.
 - **UI and routing:** plain TypeScript drawing SVG. No UI framework, no router.
 - **State:** Tomrade's backlog is the source of truth. The plugin keeps only derived state and its own tables through `ctx.db`.
-- **Tests:** vitest for `packages/core`, `packages/decider` and `tools/reviewer`; `tomrade-plugin test` runs the plugin in a sandbox.
+- **Tests:** vitest for `packages/core`, `packages/decider`, `tools/reviewer` and `tools/sampler`; `tomrade-plugin test` runs the plugin in a sandbox.
 - **Lint:** `tsc` and ESLint with typescript-eslint.
 - **CI:** GitHub Actions runs `pnpm verify` on every pull request and push to main, read-only and without secrets.
 - **Deployment:** a `.tomrade-plugin` package loaded from a folder or file. No server.
@@ -31,6 +31,7 @@ Run from the repository root, after `pnpm install`.
 | `pnpm test` | vitest, then the plugin scenario in `packages/plugin/src/test.ts` |
 | `pnpm check` | What Tomrade reports to someone installing the plugin |
 | `pnpm grade` | A person grades the public examples in the terminal; `--second` for a second grader. An AI never runs it to grade |
+| `pnpm sample --role <builder\|writer\|on-duty>` | Draws a random sample of a role's past work in this project from Claude Code's saved sessions, one outline each, into the git-ignored `.samples/`. `--days 14 --count 50` are the defaults, `--seed` repeats a draw, `--full <id>` writes one session in full. Calls no model |
 | `pnpm review` | Ergo's review of the current change against `main`; `--base <ref>` picks another base. Calls a model, so it is not part of `verify` |
 
 To try it in Tomrade, run `pnpm run dev` in `packages/plugin` and load that folder under Settings → Plugins → Load folder.
@@ -44,6 +45,7 @@ The build rewrites `inject`, `optional` and `contributes` in `packages/plugin/to
 - `packages/decider`: the one-byte decider library. Holds the published code lists in `codes/` and their validator, `decide()`, the `tomradery-decide` command and the grading tool behind `pnpm grade`.
 - `examples`: the public example set and the grades people gave it. Links only, never copied text.
 - `tools/reviewer`: the Ergo review behind `pnpm review`, ported from Kubetorio.
+- `tools/sampler`: the draw behind `pnpm sample`.
 - `docs/decisions`: copies of the decisions recorded in Tomrade.
 
 ## House rules
