@@ -1,6 +1,6 @@
 # Tomradery
 
-The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, lists what waits on a person, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, and counts how many tickets moved between stations.
+The Tomradery software factory, inside Tomrade. It draws the backlog as a factory floor, lists what waits on a person, counts the project's open issues, as an agent tool and in the status bar, keeps a live list of the agent sessions at work, counts how many tickets moved between stations, and can write the floor to a file for other windows.
 
 ## Floor
 
@@ -20,7 +20,7 @@ Each row links to its ticket, but Tomrade 0.34 does not follow such links yet.
 
 ## Live workers
 
-The plugin listens to the hooks of coding agents and lists their sessions as workers, in the shape of the floor snapshot. Agents read the list with the tool `tomradery_workers`; nothing draws it yet.
+The plugin listens to the hooks of coding agents and lists their sessions as workers, in the shape of the floor snapshot. Agents read the list with the tool `tomradery_workers`, and the floor file includes it; the Floor layout does not draw it yet.
 
 | State | When |
 |---|---|
@@ -41,13 +41,21 @@ Know its limits:
 
 ## Moves between stations
 
-The plugin counts how many tickets moved from one station to another in the last 24 hours, in the shape of the floor snapshot's `flows`, and works out when each ticket reached its station. Agents read the count with the tool `tomradery_flows`; nothing draws it yet.
+The plugin counts how many tickets moved from one station to another in the last 24 hours, in the shape of the floor snapshot's `flows`, and works out when each ticket reached its station. Agents read the count with the tool `tomradery_flows`, and the floor file includes it; the Floor layout does not draw it yet.
 
 It reads status changes from Tomrade's history: at start for every ticket written to since the last one it knows, then after each write. They are kept in the table `plugin_tomradery_moves`, on this machine only: ids, times, versions and statuses, no titles or names. Rows older than 24 hours are pruned, except each ticket's last one, which says since when it waits.
 
 - **Undone changes do not count**, and a change you redo counts again.
 - **Epics, deleted tickets, and moves to or from Cancelled do not count.**
 - **Changes synced from another machine** may show only after the ticket's next write here, or when the project is next opened.
+
+## Floor file
+
+Lets other windows, such as Factorio, draw the same floor. Settings → Tomradery floor file has one box per project, off by default, with the file's full path under it.
+
+While a box is on, the plugin rewrites that file on change, at most once a second, and at least every 20 seconds. It replaces the file whole, so a reader never sees half of one. Turning the box off or unloading the plugin removes it. A project made while Tomrade runs gets its box after a restart.
+
+The file holds ticket keys, worker ids, counts, states and times, never titles or names. `floorSnapshotSchema` in `packages/core` is its shape.
 
 ## Develop
 

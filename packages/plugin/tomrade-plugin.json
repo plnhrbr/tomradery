@@ -14,7 +14,7 @@
   "main": "dist/index.js",
   "permissions": {
     "network": [],
-    "fs": "none",
+    "fs": "plugin",
     "exec": false
   },
   "authoredBy": "agent",
@@ -25,7 +25,8 @@
     "agent",
     "db",
     "oplog",
-    "projects"
+    "projects",
+    "settings"
   ],
   "optional": [],
   "contributes": {
@@ -43,6 +44,9 @@
     ],
     "sidebarModules": [
       "tomradery.desk"
+    ],
+    "settings": [
+      "tomradery.floor_file"
     ],
     "tables": [
       "plugin_tomradery_moves"

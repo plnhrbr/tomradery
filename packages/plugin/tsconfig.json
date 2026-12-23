@@ -6,6 +6,7 @@
     "types": ["node"],
     "strict": true,
     "skipLibCheck": true,
+    "types": ["node"],
     "noEmit": true
   },
   "include": [

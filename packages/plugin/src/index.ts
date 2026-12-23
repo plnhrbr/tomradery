@@ -7,10 +7,12 @@ import {
   sessionWorker,
   waitingSince,
   waitsOnPerson,
+  type FloorTicket,
   type Session
 } from "@tomradery/core";
 import { z } from "zod";
 import { definePlugin, defineTool, requireProjectId, type Item } from "@tomradex/plugin-sdk";
+import { writeFloorFiles } from "./floor-file";
 import { trackMoves } from "./moves";
 
 /**
@@ -18,11 +20,36 @@ import { trackMoves } from "./moves";
  * with "tomradery" — the namespace Tomrade gives this plugin.
  */
 export default definePlugin({
-  inject: ["items", "tools", "contributions", "agent", "db", "oplog", "projects"],
+  inject: ["items", "tools", "contributions", "agent", "db", "oplog", "projects", "settings"],
   async apply(ctx) {
     // The live workers, by Tomrade's session id, which stays in here. Memory only: a restart starts empty.
     const workers = new Map<string, { id: string; projectId: string; session: Session }>();
     let seen = 0;
+    const workersOf = (projectId: string, items: FloorTicket[]) => {
+      const tickets = new Map(items.map((i) => [i.key, i]));
+      const now = Date.now();
+      return [...workers.values()]
+        .filter((w) => w.projectId === projectId)
+        .map((w) => sessionWorker(w.id, w.session, tickets.get(w.session.ticket ?? ""), now))
+        .filter((w) => w !== null);
+    };
+
+    /** The tickets, each one that waits on a person with the time its wait began, from its own history. */
+    const timeWaits = <T extends FloorTicket>(projectId: string, tickets: T[]): Promise<T[]> =>
+      Promise.all(
+        tickets.map(async (ticket) => {
+          if (!waitsOnPerson(ticket)) return ticket;
+          const history = await ctx.oplog.history(projectId, "item", ticket.id, 200);
+          // Tomrade types `after` as unknown; for an item's own history it is the item.
+          return { ...ticket, waitingSince: waitingSince(ticket, history as { at: number; after: Item | null }[]) };
+        })
+      );
+
+    const moves = await trackMoves(ctx);
+    const floorChanged = await writeFloorFiles(ctx, async (projectId) => {
+      const { tickets, flows } = await moves(projectId);
+      return { tickets: await timeWaits(projectId, tickets), workers: workersOf(projectId, tickets), flows };
+    });
 
     await ctx.agent.cliHook({
       // Only listens: it returns nothing, and takes nothing from the call but these fields.
@@ -32,6 +59,8 @@ export default definePlugin({
         const known = workers.get(sessionId);
         const session = hearSession(known?.session, { event, engine: agent, ticket }, now);
         if (session) workers.set(sessionId, { id: known?.id ?? `s-${++seen}`, projectId, session });
+        // Most hooks only say the session is still alive.
+        if (session?.since !== known?.session.since || session?.ticket !== known?.session.ticket) floorChanged(projectId);
       }
     });
 
@@ -44,12 +73,7 @@ export default definePlugin({
         input: z.object({ projectId: z.string().optional() }),
         execute: async ({ projectId }, inv) => {
           const pid = requireProjectId("tomradery_workers", projectId, inv);
-          const tickets = new Map((await ctx.items.list({ projectId: pid })).map((i) => [i.key, i]));
-          const now = Date.now();
-          return [...workers.values()]
-            .filter((w) => w.projectId === pid)
-            .map((w) => sessionWorker(w.id, w.session, tickets.get(w.session.ticket ?? ""), now))
-            .filter((w) => w !== null);
+          return workersOf(pid, await ctx.items.list({ projectId: pid }));
         }
       })
     );
@@ -66,7 +90,6 @@ export default definePlugin({
       })
     );
 
-    const moves = await trackMoves(ctx);
     await ctx.tools.register(
       defineTool({
         name: "tomradery_flows",
@@ -89,18 +112,7 @@ export default definePlugin({
     await ctx.contributions.layout({ id: "tomradery.floor", title: "Floor", icon: "i-stack", module: "dist/layout.js" });
 
     /** What waits on a person in a project, longest wait first, timed from each ticket's own history. */
-    const desk = async (projectId: string) => {
-      const waiting = (await ctx.items.list({ projectId })).filter(waitsOnPerson);
-      return deskQueue(
-        await Promise.all(
-          waiting.map(async (item) => {
-            const history = await ctx.oplog.history(projectId, "item", item.id, 200);
-            // Tomrade types `after` as unknown; for an item's own history it is the item.
-            return { ...item, waitingSince: waitingSince(item, history as { at: number; after: Item | null }[]) };
-          })
-        )
-      );
-    };
+    const desk = async (projectId: string) => deskQueue(await timeWaits(projectId, await ctx.items.list({ projectId })));
 
     await ctx.contributions.statusItem({
       id: "tomradery.desk",
