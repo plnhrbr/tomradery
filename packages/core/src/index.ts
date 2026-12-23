@@ -1,4 +1,5 @@
 export { deskQueue, formatWait, waitingSince, waitsOnPerson } from "./desk";
+export * from "./decisions";
 export * from "./floor";
 export * from "./moves";
 export * from "./workers";

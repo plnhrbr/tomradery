@@ -1,6 +1,8 @@
 import {
   buildFloor,
+  countDecisions,
   countOpen,
+  dayIn,
   deskQueue,
   FORGET_AFTER,
   formatWait,
@@ -16,6 +18,8 @@ import { definePlugin, defineTool, requireProjectId, type Item, type SurfaceHand
 import { writeFloorFiles } from "./floor-file";
 import { trackMoves } from "./moves";
 import type { WindowState } from "./window";
+
+const BUDGET = "tomradery.desk";
 
 /**
  * Tomradery. Every call to ctx returns a Promise; every id you register starts
@@ -47,10 +51,43 @@ export default definePlugin({
         })
       );
 
+    await ctx.settings.register({
+      id: BUDGET,
+      title: "Tomradery decision desk",
+      description:
+        "How many decisions a day should ask of you, and when. The desk counts a project's decisions, never who made them. The hours are only kept here for now: nothing is held back while the desk is closed.",
+      schema: z.object({
+        dailyBudget: z.int().min(0).max(1000).meta({ title: "Decisions a day" }),
+        opens: z.iso.time({ precision: -1 }).meta({ title: "Desk opens", description: "24-hour time, such as 09:00, in this computer's time zone" }),
+        closes: z.iso.time({ precision: -1 }).meta({ title: "Desk closes", description: "Earlier than the opening time means the next day" })
+      }),
+      defaults: { dailyBudget: 8, opens: "09:00", closes: "17:00" }
+    });
+
+    /** Today's decisions and their budget. Counted from Tomrade's history each time, so there is nothing to keep or reset. */
+    const decided = async (projectId: string, tickets: Item[]) => {
+      const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+      const now = Date.now();
+      const day = dayIn(timeZone);
+      // ponytail: reads every ticket touched today, 200 changes deep; keep a table like moves.ts if a busy day makes that slow.
+      const touched = await Promise.all(
+        tickets
+          .filter((t) => day(t.updatedAt) === day(now))
+          .map(async ({ id, kind, version }) => ({ kind, version, history: await ctx.oplog.history(projectId, "item", id, 200) }))
+      );
+      const { dailyBudget } = await ctx.settings.get<{ dailyBudget: number }>(BUDGET);
+      return { decidedToday: countDecisions(touched, now, timeZone), budget: dailyBudget };
+    };
+
     const moves = await trackMoves(ctx);
     const floorChanged = await writeFloorFiles(ctx, async (projectId) => {
       const { tickets, flows } = await moves(projectId);
-      return { tickets: await timeWaits(projectId, tickets), workers: workersOf(projectId, tickets), flows };
+      return {
+        tickets: await timeWaits(projectId, tickets),
+        workers: workersOf(projectId, tickets),
+        flows,
+        desk: await decided(projectId, tickets)
+      };
     });
 
     await ctx.agent.cliHook({
@@ -188,14 +225,14 @@ export default definePlugin({
     });
 
     /** What waits on a person in a project, longest wait first, timed from each ticket's own history. */
-    const desk = async (projectId: string) => deskQueue(await timeWaits(projectId, await ctx.items.list({ projectId })));
+    const desk = async (projectId: string, tickets: Item[]) => deskQueue(await timeWaits(projectId, tickets));
 
     await ctx.contributions.statusItem({
       id: "tomradery.desk",
       title: "Waiting on a person, and the longest wait",
       icon: "i-user",
       text: async ({ projectId }) => {
-        const waiting = projectId ? await desk(projectId) : [];
+        const waiting = projectId ? await desk(projectId, await ctx.items.list({ projectId })) : [];
         return waiting.length ? `${waiting.length} waiting · ${formatWait(Date.now() - waiting[0].since)}` : null;
       }
     });
@@ -205,19 +242,26 @@ export default definePlugin({
       title: "Decision desk",
       icon: "i-user",
       rows: async ({ projectId }) => {
-        const waiting = await desk(projectId);
-        if (!waiting.length) return [{ id: "empty", label: "All clear. Nothing is waiting on you." }];
-        return waiting.map(({ ticket, since }) => ({
-          id: ticket.id,
-          label: `${ticket.key} ${ticket.title}`,
-          count: formatWait(Date.now() - since),
-          // Tomrade 0.34 ignores its own links on a plugin's row; RAD-62 asks it to follow them.
-          href: `tomrade://item/${encodeURIComponent(projectId)}/${encodeURIComponent(ticket.key)}`
-        }));
+        const tickets = await ctx.items.list({ projectId });
+        const waiting = await desk(projectId, tickets);
+        const { decidedToday, budget } = await decided(projectId, tickets);
+        const today = { id: "today", label: "Decisions today", count: `${decidedToday} of ${budget}` };
+        if (!waiting.length) return [today, { id: "empty", label: "All clear. Nothing is waiting on you." }];
+        return [
+          today,
+          ...waiting.map(({ ticket, since }) => ({
+            id: ticket.id,
+            label: `${ticket.key} ${ticket.title}`,
+            count: formatWait(Date.now() - since),
+            // Tomrade 0.34 ignores its own links on a plugin's row; RAD-62 asks it to follow them.
+            href: `tomrade://item/${encodeURIComponent(projectId)}/${encodeURIComponent(ticket.key)}`
+          }))
+        ];
       }
     });
 
-    // Tomrade re-reads both after every write; this keeps the waits moving while nothing is written.
+    ctx.on("settings.changed", () => ctx.contributions.refresh());
+    // Tomrade re-reads both after every write; this keeps the waits moving, and ends the day, while nothing is written.
     ctx.interval(() => ctx.contributions.refresh(), 60_000);
   }
 });

@@ -1,11 +1,14 @@
 import type { FloorTicket } from "./floor";
 
+/** The label that asks for a person. */
+export const NEEDS_PERSON = "needs-person";
+
 export const isOpen = (t: { status?: string }) => t.status !== "done" && t.status !== "cancelled";
 
 /** A ticket waits on a person when it is Verifying, or is open and labelled `needs-person`. Epics never do. */
 export function waitsOnPerson(t: Partial<Pick<FloorTicket, "kind" | "status" | "labels">> | null): boolean {
   if (!t || t.kind === "epic" || !isOpen(t)) return false;
-  return t.status === "verifying" || (t.labels?.includes("needs-person") ?? false);
+  return t.status === "verifying" || (t.labels?.includes(NEEDS_PERSON) ?? false);
 }
 
 /**
