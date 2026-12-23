@@ -17,6 +17,7 @@ export default {
       const snapshot = buildFloor({
         // An empty view has no key to read the prefix from, and the drawing does not show it.
         project: items[0]?.key.split("-")[0] ?? "none",
+        // Only the view's tickets reach a layout, so a blocker the view filters out counts as closed.
         tickets: items.map((i) => ({ ...i, needsPerson: needsPerson(i) })),
         now: Date.now()
       });
@@ -29,8 +30,11 @@ export default {
     const stop = api.onChange((_state, changed) => {
       if (changed.has("items")) draw();
     });
+    // Done tickets leave Ship after 24 hours, whether or not a ticket changes.
+    const clock = setInterval(draw, 60_000);
     return {
       unmount: () => {
+        clearInterval(clock);
         stop();
         root.replaceChildren();
       }
