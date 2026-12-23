@@ -7,6 +7,7 @@ import plugin from "./index";
 interface Sandbox {
   projectId: string;
   createItem(title: string, patch?: Record<string, unknown>): { id: string; key: string };
+  updateItem(id: string, patch: Record<string, unknown>): unknown;
   items(): FloorInput["tickets"];
   tool(name: string, args?: unknown): Promise<unknown>;
   statusItems(): Promise<{ id: string; text: string }[]>;
@@ -38,12 +39,19 @@ export default async function scenario(t: Sandbox) {
   let handle: (call: unknown) => unknown = () => "never registered";
   let list: (args: unknown, inv: unknown) => unknown = () => null;
   let tick: () => unknown = () => {};
+  const hourAgo = Date.now() - 60 * 60 * 1000;
   await plugin.apply(
     {
       agent: { cliHook: async (spec: { handle: typeof handle }) => void (handle = spec.handle) },
       tools: { register: async (tool: { name: string; execute: typeof list }) => void (tool.name === "tomradery_workers" && (list = tool.execute)) },
       contributions: { statusItem: async () => {}, layout: async () => {} },
       items: { list: async () => t.items() },
+      db: {
+        migrate: async () => {},
+        isOpen: async () => false,
+        // It moved from Ready to Build an hour ago.
+        all: async () => ["todo", "doing"].map((status) => ({ item: ticket.id, at: hourAgo, version: null, status }))
+      },
       dataDir: path.join(scratch, "copy"),
       projects: { list: async () => [{ id: t.projectId, name: "Radery", keyPrefix: "RAD", archived: false }] },
       settings: { register: async () => {}, get: async () => ({ [t.projectId]: true }) },
@@ -83,6 +91,19 @@ export default async function scenario(t: Sandbox) {
   t.check("the floor file lists the same workers", JSON.stringify(snapshot.workers) === seen, written);
   const marked = snapshot.items.filter((i) => i.needsPerson).map((i) => i.key);
   t.check("it marks what waits on a person", marked.join() === asks.map((i) => i.key).sort().join(), marked.join());
+
+  t.check("it counts the moves", JSON.stringify(snapshot.flows) === '[{"from":"ready","to":"build","moved24h":1}]', JSON.stringify(snapshot.flows));
+  const since = snapshot.items.find((i) => i.key === ticket.key)?.since;
+  t.check("it says since when a ticket is at its station", Date.parse(since ?? "") === Math.floor(hourAgo / 1000) * 1000, since);
+
+  const flows = async () => JSON.stringify(await t.tool("tomradery_flows"));
+  t.check("starts without moves", (await flows()) === "[]", await flows());
+  t.updateItem(ticket.id, { title: "Write a better README" });
+  t.updateItem(ticket.id, { status: "verifying" });
+  t.updateItem(ticket.id, { status: "doing" });
+  t.updateItem(ticket.id, { status: "verifying" });
+  const moved = await flows();
+  t.check("counts the moves it hears of", moved === '[{"from":"build","to":"review","moved24h":2},{"from":"review","to":"build","moved24h":1}]', moved);
 
   await floorFile(t, path.join(scratch, "writer"), path.basename(shown));
 }

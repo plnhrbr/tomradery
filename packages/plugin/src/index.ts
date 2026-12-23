@@ -1,7 +1,8 @@
-import { countOpen, FORGET_AFTER, hearSession, sessionWorker, type Session } from "@tomradery/core";
+import { countOpen, FORGET_AFTER, hearSession, sessionWorker, type FloorTicket, type Session } from "@tomradery/core";
 import { z } from "zod";
-import { definePlugin, defineTool, requireProjectId, type Item } from "@tomradex/plugin-sdk";
+import { definePlugin, defineTool, requireProjectId } from "@tomradex/plugin-sdk";
 import { writeFloorFiles } from "./floor-file";
+import { trackMoves } from "./moves";
 import { needsPerson } from "./needs-person";
 
 /**
@@ -9,12 +10,12 @@ import { needsPerson } from "./needs-person";
  * with "tomradery" — the namespace Tomrade gives this plugin.
  */
 export default definePlugin({
-  inject: ["items", "tools", "contributions", "agent", "projects", "settings"],
+  inject: ["items", "tools", "contributions", "agent", "db", "oplog", "projects", "settings"],
   async apply(ctx) {
     // The live workers, by Tomrade's session id, which stays in here. Memory only: a restart starts empty.
     const workers = new Map<string, { id: string; projectId: string; session: Session }>();
     let seen = 0;
-    const workersOf = (projectId: string, items: Item[]) => {
+    const workersOf = (projectId: string, items: FloorTicket[]) => {
       const tickets = new Map(items.map((i) => [i.key, i]));
       const now = Date.now();
       return [...workers.values()]
@@ -23,9 +24,10 @@ export default definePlugin({
         .filter((w) => w !== null);
     };
 
+    const moves = await trackMoves(ctx);
     const floorChanged = await writeFloorFiles(ctx, async (projectId) => {
-      const items = await ctx.items.list({ projectId });
-      return { tickets: items.map((i) => ({ ...i, needsPerson: needsPerson(i) })), workers: workersOf(projectId, items) };
+      const { tickets, flows } = await moves(projectId);
+      return { tickets: tickets.map((t) => ({ ...t, needsPerson: needsPerson(t) })), workers: workersOf(projectId, tickets), flows };
     });
 
     await ctx.agent.cliHook({
@@ -64,6 +66,16 @@ export default definePlugin({
         execute: async ({ projectId }, inv) => {
           return countOpen(await ctx.items.list({ projectId: requireProjectId("tomradery_count_open", projectId, inv) }));
         }
+      })
+    );
+
+    await ctx.tools.register(
+      defineTool({
+        name: "tomradery_flows",
+        title: "Count moves between stations",
+        description: "How many tickets moved from one station to another in the last 24 hours, per pair of stations. Undone changes do not count.",
+        input: z.object({ projectId: z.string().optional() }),
+        execute: async ({ projectId }, inv) => (await moves(requireProjectId("tomradery_flows", projectId, inv))).flows
       })
     );
 

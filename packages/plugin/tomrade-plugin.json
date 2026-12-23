@@ -23,6 +23,8 @@
     "tools",
     "contributions",
     "agent",
+    "db",
+    "oplog",
     "projects",
     "settings"
   ],
@@ -30,6 +32,7 @@
   "contributes": {
     "tools": [
       "tomradery_count_open",
+      "tomradery_flows",
       "tomradery_workers"
     ],
     "statusItems": [
@@ -40,6 +43,9 @@
     ],
     "settings": [
       "tomradery.floor_file"
+    ],
+    "tables": [
+      "plugin_tomradery_moves"
     ],
     "agentHooks": [
       "post-tool",
