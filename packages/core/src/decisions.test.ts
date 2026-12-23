@@ -30,6 +30,9 @@ test("a decision is a person's change out of Verifying, or one that removes the 
   for (const status of ["done", "doing", "cancelled"]) expect(count(ticket().write({ status }))).toBe(1);
   const asked = { status: "todo", labels: ["ui", "needs-person"] };
   expect(count(ticket(asked).write({ labels: ["ui"] }))).toBe(1);
+  // Closing it answers the question; clearing the label afterwards is not another decision.
+  expect(count(ticket(asked).write({ status: "done" }))).toBe(1);
+  expect(count(ticket(asked).write({ status: "done" }).write({ labels: [] }))).toBe(1);
   // One change that does both is one decision.
   expect(count(ticket({ ...asked, status: "verifying" }).write({ status: "done", labels: [] }))).toBe(1);
   // Two decisions on one ticket: sent back, then accepted.
@@ -43,6 +46,7 @@ test("nothing else is one", () => {
   expect(count(ticket())).toBe(0);
   expect(count(ticket().write({ title: "Edited while it waits" }))).toBe(0);
   expect(count(ticket({ status: "doing" }).write({ status: "done" }))).toBe(0);
+  expect(count(ticket({ status: "done", labels: ["needs-person"] }).write({ labels: [] }))).toBe(0);
   expect(count(ticket({ labels: ["ui", "needs-person"] }).write({ labels: ["needs-person"] }))).toBe(0);
   expect(countDecisions([{ ...ticket().write({ status: "done" }), kind: "epic" }], now, "UTC")).toBe(0);
 });

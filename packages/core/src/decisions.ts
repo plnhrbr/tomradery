@@ -1,4 +1,4 @@
-import { NEEDS_PERSON } from "./desk";
+import { isOpen, NEEDS_PERSON } from "./desk";
 import { standing, type HistoryEntry } from "./moves";
 
 /** A history entry with who wrote it: "human" for a person, whoever that is. Tomrade's own entries fit as they are. */
@@ -13,7 +13,8 @@ interface Wait {
   labels?: readonly string[] | null;
 }
 
-const flagged = (t: Wait) => t.labels?.includes(NEEDS_PERSON) ?? false;
+// On a closed ticket the label asks nothing, as on the desk.
+const flagged = (t: Wait) => isOpen(t) && (t.labels?.includes(NEEDS_PERSON) ?? false);
 const leaves = (from: Wait, to: Wait) => (from.status === "verifying" && to.status !== "verifying") || (flagged(from) && !flagged(to));
 
 /** The calendar day of a moment in a time zone, to compare with another. */
@@ -40,7 +41,8 @@ function decisions(version: number, history: readonly AuthoredEntry[]): number[]
 
 /**
  * How many decisions people made on these tickets since midnight in `timeZone`. A decision is one change by a
- * person that takes a ticket out of Verifying or removes `needs-person`; an undone one does not count.
+ * person that takes a ticket out of Verifying, or removes `needs-person` or closes the ticket that carries it.
+ * An undone one does not count.
  * Each ticket comes with its history, newest first.
  */
 export function countDecisions(

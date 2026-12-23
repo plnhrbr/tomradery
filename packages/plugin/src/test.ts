@@ -157,10 +157,10 @@ export default async function scenario(t: Sandbox) {
   t.updateItem(second.id, { labels: [] });
   const decided = await desk();
   t.check("a decided ticket leaves the desk", !decided.status);
-  // Before these two: the README ticket, whose first move out of Verifying was put back, and one of the first two asks.
-  t.check("today's decisions show against the budget", full.today === "2 of 8" && decided.today === "4 of 8", `${full.today}, ${decided.today}`);
+  // Before these two: the README ticket, whose first move out of Verifying was put back, and the first two asks.
+  t.check("today's decisions show against the budget", full.today === "3 of 8" && decided.today === "5 of 8", `${full.today}, ${decided.today}`);
   t.updateItem(first.id, { status: "verifying" });
-  t.check("putting a ticket back takes its decision back", (await desk()).today === "3 of 8", String((await desk()).today));
+  t.check("putting a ticket back takes its decision back", (await desk()).today === "4 of 8", String((await desk()).today));
   t.updateItem(first.id, { status: "done" });
 
   await floorFile(t, path.join(scratch, "writer"), path.basename(shown));
