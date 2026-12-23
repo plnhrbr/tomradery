@@ -40,6 +40,9 @@
       "session-end",
       "session-start",
       "stop"
+    ],
+    "layouts": [
+      "tomradery.floor"
     ]
   }
 }

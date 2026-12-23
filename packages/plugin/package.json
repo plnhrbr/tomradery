@@ -3,17 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tomrade-plugin build",
+    "build": "pnpm run build:layout && tomrade-plugin build",
+    "build:layout": "esbuild src/layout.ts --bundle --format=esm --outfile=dist/layout.js",
     "typecheck": "tsc",
-    "dev": "tomrade-plugin dev",
+    "dev": "pnpm run build:layout --watch=forever & tomrade-plugin dev",
     "test": "tomrade-plugin test",
     "check": "tomrade-plugin check",
-    "pack": "tomrade-plugin pack"
+    "pack": "pnpm run build:layout && tomrade-plugin pack"
   },
   "devDependencies": {
     "@tomradery/core": "workspace:*",
     "@tomradex/plugin-cli": "^0.2.33",
     "@tomradex/plugin-sdk": "^0.2.33",
+    "esbuild": "^0.25.12",
     "typescript": "^6.0.0",
     "zod": "^4.4.3"
   },

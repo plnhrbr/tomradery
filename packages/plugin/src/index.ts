@@ -63,5 +63,7 @@ export default definePlugin({
         return open ? `${open} open` : null;
       }
     });
+
+    await ctx.contributions.layout({ id: "tomradery.floor", title: "Floor", icon: "i-stack", module: "dist/layout.js" });
   }
 });
