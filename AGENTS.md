@@ -14,7 +14,7 @@ Settled in [decision 0001](docs/decisions/0001-tomradery-stack-typescript-plugin
 - **State:** Tomrade's backlog is the source of truth. The plugin keeps only derived state and its own tables through `ctx.db`.
 - **Tests:** vitest for `packages/core`, `packages/decider`, `tools/reviewer` and `tools/sampler`; `tomrade-plugin test` runs the plugin in a sandbox.
 - **Lint:** `tsc` and ESLint with typescript-eslint.
-- **CI:** GitHub Actions runs `pnpm verify` on every pull request and push to main, read-only and without secrets.
+- **CI:** GitHub Actions runs `pnpm verify`, then the `tools/reviewer` tests, on every pull request and push to main, read-only and without secrets.
 - **Deployment:** a `.tomrade-plugin` package loaded from a folder or file. No server.
 - **License:** Apache-2.0.
 
@@ -24,11 +24,12 @@ Run from the repository root, after `pnpm install`.
 
 | Command | What it does |
 |---|---|
-| `pnpm verify` | Everything below, in order. Run it before pushing; CI runs the same |
+| `pnpm verify` | Everything below, in order. Run it before pushing. It leaves out the `tools/reviewer` tests; CI runs both |
 | `pnpm build` | Bundles the plugin into `packages/plugin/dist/` |
 | `pnpm typecheck` | `tsc` in every package |
 | `pnpm lint` | ESLint |
-| `pnpm test` | vitest, then the plugin scenario in `packages/plugin/src/test.ts` |
+| `pnpm test` | vitest, then the plugin scenario in `packages/plugin/src/test.ts`. Leaves out `tools/reviewer` |
+| `pnpm -C tools/reviewer test` | The `tools/reviewer` tests. Run them yourself when you change `tools/reviewer`; `pnpm verify` does not |
 | `pnpm check` | What Tomrade reports to someone installing the plugin |
 | `pnpm grade` | A person grades the public examples in the terminal; `--second` for a second grader. An AI never runs it to grade |
 | `pnpm score --models <a,b>` | Measures one or two deciders against the grades and writes a report to `examples/scores/`. Calls the models, so it is not part of `verify` |
