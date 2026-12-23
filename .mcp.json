@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tomrade": {
+      "type": "http",
+      "url": "http://127.0.0.1:19090/mcp/0bb2a5b8-b44f-4df6-b612-78f602e7b2ad",
+      "headers": {
+        "X-Tomrade-Herdr-Pane": "${HERDR_PANE_ID}"
+      }
+    }
+  }
+}

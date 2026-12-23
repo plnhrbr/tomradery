@@ -1,0 +1,35 @@
+{
+  "id": "plnhrbr/tomradery",
+  "version": "0.1.0",
+  "title": "Tomradery",
+  "description": "The Tomradery software factory, inside Tomrade.",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/plnhrbr/tomradery",
+  "author": {
+    "name": "plnhrbr"
+  },
+  "engines": {
+    "sdk": "^0.2.33"
+  },
+  "main": "dist/index.js",
+  "permissions": {
+    "network": [],
+    "fs": "none",
+    "exec": false
+  },
+  "authoredBy": "agent",
+  "inject": [
+    "items",
+    "tools",
+    "contributions"
+  ],
+  "optional": [],
+  "contributes": {
+    "tools": [
+      "tomradery_count_open"
+    ],
+    "statusItems": [
+      "tomradery"
+    ]
+  }
+}

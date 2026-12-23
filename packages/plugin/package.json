@@ -1,0 +1,21 @@
+{
+  "name": "tomrade-plugin-tomradery",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tomrade-plugin build",
+    "typecheck": "tsc",
+    "dev": "tomrade-plugin dev",
+    "test": "tomrade-plugin test",
+    "check": "tomrade-plugin check",
+    "pack": "tomrade-plugin pack"
+  },
+  "devDependencies": {
+    "@tomradery/core": "workspace:*",
+    "@tomradex/plugin-cli": "^0.2.33",
+    "@tomradex/plugin-sdk": "^0.2.33",
+    "typescript": "^6.0.0",
+    "zod": "^4.4.3"
+  },
+  "license": "Apache-2.0"
+}
